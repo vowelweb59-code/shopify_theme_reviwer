@@ -40,7 +40,7 @@ export function Sidebar({ authEnabled }: { authEnabled: boolean }) {
           );
         })}
       </nav>
-      <nav aria-label="Footer" className="flex flex-col gap-0.5 border-t border-border-subtle px-2 py-2">
+      <nav aria-label="Footer" className="flex flex-col gap-0.5 border-t empty:hidden border-border-subtle px-2 py-2">
         {FOOTER_ITEMS.map((item) => {
           const active = [item.href, ...(item.also ?? [])].some((h) => isActive(pathname, h));
           const Icon = item.icon;
