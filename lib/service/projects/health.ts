@@ -85,6 +85,20 @@ export function numberReasons(p: HealthNumbers): HealthReason[] {
   return out;
 }
 
+export const NO_SPACE_MINUTES = 5 * 60; // hours reported in the last two weeks that a project with no Chat space should not have
+
+/**
+ * A running project with no Chat space connected is not judged on its hours (it has not really started), but one that is already taking real
+ * hours without a space is flagged (owner 2026-11-30): this week plus last week at NO_SPACE_MINUTES or more.
+ */
+export function noSpaceReason(status: string, weekMinutes: readonly number[]): HealthReason | null {
+  if (!RUNNING.has(status)) return null;
+  const recent = (weekMinutes[0] ?? 0) + (weekMinutes[1] ?? 0);
+  return recent >= NO_SPACE_MINUTES
+    ? { kind: "numbers", tag: "No Chat space", text: `${h(recent)} reported in the last two weeks, but no Chat space is connected to this project yet.` }
+    : null;
+}
+
 export type ChatHealth = { level: "ok" | "watch" | "red"; reasons: Array<{ text: string; tag?: string | null; threads?: string | null }> };
 
 // A reason stored before Claude wrote tags has none: pick the nearest label from its wording. First match wins.

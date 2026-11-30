@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combineHealth, numberReasons, tagFromText, type HealthNumbers } from "./health";
+import { combineHealth, noSpaceReason, numberReasons, tagFromText, type HealthNumbers } from "./health";
 
 const base: HealthNumbers = {
   status: "ACTIVE",
@@ -48,6 +48,14 @@ describe("numberReasons", () => {
 
   it("has no numeric signals for a project that is on hold or closed", () => {
     expect(numberReasons({ ...base, status: "ON_HOLD", lastReportDay: "2026-01-01" })).toEqual([]);
+  });
+});
+
+describe("noSpaceReason", () => {
+  it("flags a running project taking real hours with no Chat space, not a quiet or held one", () => {
+    expect(noSpaceReason("ACTIVE", [3 * 60, 3 * 60])?.tag).toBe("No Chat space");
+    expect(noSpaceReason("ACTIVE", [60, 60])).toBeNull();
+    expect(noSpaceReason("ON_HOLD", [10 * 60, 10 * 60])).toBeNull();
   });
 });
 

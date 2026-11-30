@@ -4,7 +4,7 @@ import { expandAllocations, loadAttribution, projectOf } from "@/lib/service/hou
 import { workableMinutes } from "@/lib/service/hours/fixed-budget";
 import { istDate } from "@/lib/service/import/text";
 import { weekOf } from "@/lib/service/import/week";
-import { combineHealth, numberReasons, type ChatHealth, type ProjectHealth } from "@/lib/service/projects/health";
+import { combineHealth, noSpaceReason, numberReasons, type ChatHealth, type ProjectHealth } from "@/lib/service/projects/health";
 import { ServiceProject } from "@/models/service-project";
 import { ServiceProjectSpace } from "@/models/service-project-space";
 import { ServiceSpaceReview } from "@/models/service-space-review";
@@ -65,17 +65,25 @@ export async function loadProjectHealth(now = new Date()): Promise<Map<string, P
   for (const p of projects) {
     const c = p.contract;
     const kind = c?.type === "FIXED" ? "fixed" : c && (c.hourlyRateCents != null || c.weeklyLimitMinutes != null) ? "hourly" : "unset";
-    const numbers = numberReasons({
-      status: p.status,
-      kind,
-      weeklyLimitMinutes: c?.weeklyLimitMinutes ?? null,
-      // A fixed project that also has an hourly rate is billed by the hours: it has no cap to run out of.
-      workableMinutes: kind === "fixed" && c?.hourlyRateCents == null ? workableMinutes(c?.fixedPriceCents) : null,
-      totalMinutes: total.get(p._id) ?? 0,
-      weekMinutes: weeks.get(p._id) ?? Array<number>(WEEKS).fill(0),
-      lastReportDay: lastDay.get(p._id) ?? null,
-      today,
-    });
+    // No Chat space yet = the project has not really started (owner 2026-11-30: Samuel Ajayi – Rahul): its hours are not judged until a space is
+    // connected, unless it is already taking real hours (`noSpaceReason`).
+    const hasSpace = (spacesOf.get(p._id)?.size ?? 0) > 0;
+    const noSpace = hasSpace ? null : noSpaceReason(p.status, weeks.get(p._id) ?? []);
+    const numbers = !hasSpace
+      ? noSpace
+        ? [noSpace]
+        : []
+      : numberReasons({
+          status: p.status,
+          kind,
+          weeklyLimitMinutes: c?.weeklyLimitMinutes ?? null,
+          // A fixed project that also has an hourly rate is billed by the hours: it has no cap to run out of.
+          workableMinutes: kind === "fixed" && c?.hourlyRateCents == null ? workableMinutes(c?.fixedPriceCents) : null,
+          totalMinutes: total.get(p._id) ?? 0,
+          weekMinutes: weeks.get(p._id) ?? Array<number>(WEEKS).fill(0),
+          lastReportDay: lastDay.get(p._id) ?? null,
+          today,
+        });
     const chat = [...(spacesOf.get(p._id) ?? [])].map((s) => healthOfSpace.get(s)).filter((h): h is ChatHealth => !!h);
     const health = combineHealth(chat, numbers);
     if (health.red || health.watch) out.set(p._id, health);

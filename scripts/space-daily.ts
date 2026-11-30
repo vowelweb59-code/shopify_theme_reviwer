@@ -97,7 +97,7 @@ async function autoLink(live: LiveTargets): Promise<boolean> {
     const found = matches.find((m) => m.project.id === p.id)?.candidates.filter((c) => c.score >= 75 && !taken.has(c.name)) ?? [];
     if (found.length !== 1) {
       await log(
-        `[${p.name}] new active project with no space: ${found.length ? `${found.length} spaces fit its name, needs you` : "no space fits its name, needs you"}.`
+        `[${p.name}] new active project with no space: ${found.length ? `${found.length} spaces fit its name, needs you` : "no space fits its name yet (a project not started has none; its hours are not judged until one is connected)"}.`
       );
       continue;
     }
