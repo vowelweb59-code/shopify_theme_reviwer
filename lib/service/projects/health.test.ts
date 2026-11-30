@@ -36,6 +36,11 @@ describe("numberReasons", () => {
     expect(texts(tiny).some((t) => t.startsWith("Hours are falling"))).toBe(false);
   });
 
+  it("flags a last full week under the weekly quota, and nothing when it was met", () => {
+    expect(texts({ ...base, weekMinutes: [10 * 60, 12 * 60, ...base.weekMinutes.slice(2)] }).some((t) => t.startsWith("Short of the weekly quota"))).toBe(true);
+    expect(texts({ ...base, weekMinutes: [0, 20 * 60, ...base.weekMinutes.slice(2)] }).some((t) => t.startsWith("Short of"))).toBe(false);
+  });
+
   it("flags a long silence", () => {
     expect(texts({ ...base, lastReportDay: "2026-11-17" }).some((t) => t.includes("No report for 11 days"))).toBe(true);
     expect(texts({ ...base, lastReportDay: "2026-11-19" }).some((t) => t.includes("No report for"))).toBe(false);
@@ -53,6 +58,14 @@ describe("combineHealth", () => {
     const w = combineHealth([{ level: "watch", reasons: [{ text: "Slow replies" }] }], []);
     expect(w).toMatchObject({ red: false, watch: true });
     expect(w.reasons[0]).toMatchObject({ kind: "chat", text: "Slow replies" });
+  });
+
+  it("drops Chat reasons about hours falling short: the numbers decide that", () => {
+    const h = combineHealth([{ level: "red", reasons: [{ text: "Weekly hours are falling short of the quota" }] }], []);
+    expect(h).toEqual({ red: false, watch: false, reasons: [] });
+    const k = combineHealth([{ level: "red", reasons: [{ text: "Client threatened to leave" }, { text: "Hours below quota" }] }], []);
+    expect(k.red).toBe(true);
+    expect(k.reasons.map((r) => r.text)).toEqual(["Client threatened to leave"]);
   });
 
   it("is clean when everything is fine", () => {

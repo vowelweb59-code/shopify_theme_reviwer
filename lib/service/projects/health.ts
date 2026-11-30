@@ -25,6 +25,7 @@ export interface HealthReason {
 
 export const OVER_LIMIT_TOLERANCE = 1.1; // a few minutes over the weekly limit is not "going the wrong way": more than 10% over is
 export const SILENT_DAYS = 10; // no report at all for this long on a project that is still running
+export const SHORT_RATIO = 0.9; // the last FULL week below this share of the weekly limit is "short of the quota"
 export const FALLING_RATIO = 0.4; // last two full weeks below this share of the four weeks before them
 export const FALLING_MIN_USUAL_MINUTES = 6 * 60; // ... but only when the usual week was at least this much
 
@@ -44,6 +45,20 @@ export function numberReasons(p: HealthNumbers): HealthReason[] {
   }
   if (p.kind === "fixed" && p.workableMinutes && p.totalMinutes > p.workableMinutes) {
     out.push({ kind: "numbers", text: `Fixed budget used up: ${h(p.totalMinutes)} worked of ${h(p.workableMinutes)} the price covers.` });
+  }
+
+  // Short of the quota (owner 2026-11-28): the hours come from the reports (project tab), never from what the Chat says. Judged on the last full
+  // week, because this week is still running; only for a project that has had reports lately, so a paused one is not reported twice.
+  const lastFull = p.weekMinutes[1] ?? 0;
+  if (
+    p.kind === "hourly" &&
+    p.weeklyLimitMinutes &&
+    p.weeklyLimitMinutes > 0 &&
+    lastFull < p.weeklyLimitMinutes * SHORT_RATIO &&
+    p.lastReportDay &&
+    daysBetween(p.lastReportDay, p.today) < SILENT_DAYS
+  ) {
+    out.push({ kind: "numbers", text: `Short of the weekly quota: ${h(lastFull)} reported last week against ${h(p.weeklyLimitMinutes)}.` });
   }
 
   // Hours falling away: the last two FULL weeks (this week is still running) against the four before them.
@@ -70,7 +85,16 @@ export interface ProjectHealth {
 }
 
 /** One project's flag: red when ANY chat space of it is judged red or ANY numeric signal fires. */
-export function combineHealth(chat: readonly ChatHealth[], numbers: readonly HealthReason[]): ProjectHealth {
+const HOURS_TALK = /\b(hours?|hrs?|quota|weekly limit|timer)\b/i;
+const SHORTFALL_TALK = /\b(short|shortfall|fall(?:s|ing)?|below|under|behind|less|missing|not (?:met|completed|reached)|incomplete)\b/i;
+/** Hours and quota are judged from the reports, not from the Chat: a Chat reason that is about hours falling short is dropped (the numbers say it). */
+const aboutHoursShortfall = (text: string) => HOURS_TALK.test(text) && SHORTFALL_TALK.test(text);
+
+export function combineHealth(chatIn: readonly ChatHealth[], numbers: readonly HealthReason[]): ProjectHealth {
+  const chat = chatIn.map((c) => {
+    const reasons = c.reasons.filter((r) => !aboutHoursShortfall(r.text));
+    return reasons.length === 0 && c.level !== "ok" && c.reasons.length > 0 ? { level: "ok" as const, reasons } : { ...c, reasons };
+  });
   const reasons: HealthReason[] = [
     ...chat.filter((c) => c.level !== "ok").flatMap((c) => c.reasons.map((r) => ({ kind: "chat" as const, text: r.text, threads: r.threads ?? null }))),
     ...numbers,
