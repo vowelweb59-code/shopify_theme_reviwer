@@ -472,7 +472,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
             title="No team members in the system yet"
             description="Add people on the Team page first."
             action={
-              <Link href="/team" className="text-sm text-primary underline">
+              <Link href="/projects?view=team" className="text-sm text-primary underline">
                 Go to Team
               </Link>
             }

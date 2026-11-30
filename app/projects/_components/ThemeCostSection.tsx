@@ -244,7 +244,7 @@ function ThemeCostBody() {
             <div className="rounded-md border border-status-warning-bg bg-status-warning-bg px-3 py-2 text-sm text-status-warning-text">
               No salary is entered for {data.missingSalary.map((p) => `${p.name} (${p.hours} h)`).join(", ")}, so those hours are counted but not priced and the
               costs below are lower than they really are. Add the salaries on the{" "}
-              <Link href="/team" className="underline">
+              <Link href="/projects?view=team" className="underline">
                 Team
               </Link>{" "}
               page.

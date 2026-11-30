@@ -1,31 +1,15 @@
-import {
-  Activity,
-  Briefcase,
-  BarChart3,
-  CalendarCheck,
-  CalendarClock,
-  DollarSign,
-  FolderKanban,
-  Palette,
-  ShieldCheck,
-  Store,
-  Settings,
-  Users,
-} from "lucide-react";
+import { Briefcase, Search, FolderKanban, Palette, ShieldCheck, Store, Settings } from "lucide-react";
 
-export const NAV_ITEMS = [
-  { href: "/themes", label: "Themes", icon: Palette },
-  { href: "/projects", label: "Projects", icon: FolderKanban },
-  { href: "/deadlines", label: "Deadlines", icon: CalendarClock },
-  { href: "/team", label: "Team", icon: Users },
-  { href: "/current-work", label: "Current Work", icon: Activity },
+type NavItem = { href: string; label: string; icon: typeof Palette; also?: readonly string[] };
+
+export const NAV_ITEMS: readonly NavItem[] = [
+  { href: "/themes", label: "Themes", icon: Palette, also: ["/sales", "/analytics"] },
+  { href: "/projects", label: "Product Team", icon: FolderKanban },
   { href: "/service", label: "Service Team", icon: Briefcase },
-  { href: "/attendance", label: "Attendance", icon: CalendarCheck },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/sales", label: "Sales", icon: DollarSign },
+  { href: "/crawl-hunt", label: "Crawl Hunt", icon: Search },
   { href: "/demo-store", label: "Shopify Theme Store", icon: Store },
   { href: "/settings", label: "Settings", icon: Settings },
-] as const;
+];
 
 /** Reference pages kept out of the main list (owner, 2026-11-23): shown in the footer menu of the sidebar and the mobile drawer. */
-export const FOOTER_ITEMS = [{ href: "/insights", label: "Audit Rules", icon: ShieldCheck }] as const;
+export const FOOTER_ITEMS: readonly NavItem[] = [{ href: "/insights", label: "Audit Rules", icon: ShieldCheck }];

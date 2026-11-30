@@ -21,7 +21,7 @@ export function Sidebar({ authEnabled }: { authEnabled: boolean }) {
       </div>
       <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 px-2">
         {NAV_ITEMS.map((item) => {
-          const active = isActive(pathname, item.href);
+          const active = [item.href, ...(item.also ?? [])].some((h) => isActive(pathname, h));
           const Icon = item.icon;
           return (
             <Link
@@ -42,7 +42,7 @@ export function Sidebar({ authEnabled }: { authEnabled: boolean }) {
       </nav>
       <nav aria-label="Footer" className="flex flex-col gap-0.5 border-t border-border-subtle px-2 py-2">
         {FOOTER_ITEMS.map((item) => {
-          const active = isActive(pathname, item.href);
+          const active = [item.href, ...(item.also ?? [])].some((h) => isActive(pathname, h));
           const Icon = item.icon;
           return (
             <Link

@@ -65,7 +65,7 @@ export function CostCard({ projectId }: { projectId: string }) {
             <p className="text-xs text-status-warning-text">
               * {cost.unpricedHours} h belong to people with no salary entered, so they are counted in the hours but not priced; the real cost is higher. Add
               the salaries on the{" "}
-              <Link href="/team" className="underline">
+              <Link href="/projects?view=team" className="underline">
                 Team
               </Link>{" "}
               page.
