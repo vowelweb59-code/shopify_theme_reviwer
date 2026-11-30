@@ -650,7 +650,8 @@ export default async function ServiceOverviewPage({
                           .reasons.map((r) => r.text)
                           .join("\n")}
                       >
-                        ● Going the wrong way
+                        ● {health.get(p._id)!.tags[0]}
+                        {health.get(p._id)!.tags.length > 1 ? ` +${health.get(p._id)!.tags.length - 1}` : ""}
                       </span>
                     )}
                     {showHealth && health.get(p._id)?.red && (

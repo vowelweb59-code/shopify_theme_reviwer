@@ -79,7 +79,11 @@ export default async function SpaceScanPage({ searchParams }: { searchParams: Pr
           role="alert"
           className={`rounded-lg border p-4 text-sm ${health.get(selected.id)!.red ? "border-status-fail-text bg-status-fail-bg text-status-fail-text" : "border-status-warning-icon bg-status-warning-bg text-status-warning-text"}`}
         >
-          <p className="font-semibold">{health.get(selected.id)!.red ? "This project is going in the incorrect direction" : "Worth watching"}</p>
+          <p className="font-semibold">
+            {health.get(selected.id)!.red ? "Going the wrong way" : "Worth watching"}
+            {" · "}
+            {health.get(selected.id)!.tags.join(" · ")}
+          </p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {health.get(selected.id)!.reasons.map((r, i) => (
               <li key={i}>

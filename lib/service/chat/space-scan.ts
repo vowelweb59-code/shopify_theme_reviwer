@@ -75,7 +75,9 @@ export async function loadSpaceReviews(): Promise<StoredSpaceReview[]> {
       })),
       opportunities: (d.opportunities ?? []).map((o) => ({ priority: o.priority, title: o.title, evidence: o.evidence ?? null, pitch: o.pitch ?? null })),
       notes: d.notes ?? [],
-      health: d.health ? { level: d.health.level, reasons: (d.health.reasons ?? []).map((r) => ({ text: r.text, threads: r.threads ?? null })) } : null,
+      health: d.health
+        ? { level: d.health.level, reasons: (d.health.reasons ?? []).map((r) => ({ text: r.text, tag: r.tag ?? null, threads: r.threads ?? null })) }
+        : null,
     },
   }));
 }

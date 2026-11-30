@@ -37,7 +37,7 @@ describe("parseSpaceReview health and risk", () => {
 
   it("reads the health and the per-task risk flag, defaulting both", () => {
     const r = parseSpaceReview({ ...base, health: { level: "red", reasons: [{ text: "Client threatened to leave", threads: "T4" }] } });
-    expect(r.health).toEqual({ level: "red", reasons: [{ text: "Client threatened to leave", threads: "T4" }] });
+    expect(r.health).toEqual({ level: "red", reasons: [{ text: "Client threatened to leave", tag: null, threads: "T4" }] });
     expect(r.tasks.map((t) => t.risk)).toEqual([true, false]);
     expect(parseSpaceReview(base).health).toBeNull();
   });

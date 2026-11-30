@@ -19,6 +19,8 @@ export interface HealthNumbers {
 
 export interface HealthReason {
   kind: "chat" | "numbers";
+  /** A short label for THIS project's trouble ("Client unhappy", "Short of quota"), shown on the tag instead of one fixed wording. */
+  tag: string;
   text: string;
   threads?: string | null;
 }
@@ -41,10 +43,14 @@ export function numberReasons(p: HealthNumbers): HealthReason[] {
   const week = p.weekMinutes[0] ?? 0;
 
   if (p.kind === "hourly" && p.weeklyLimitMinutes && p.weeklyLimitMinutes > 0 && week > p.weeklyLimitMinutes * OVER_LIMIT_TOLERANCE) {
-    out.push({ kind: "numbers", text: `Over the weekly limit: ${h(week)} reported this week against ${h(p.weeklyLimitMinutes)}.` });
+    out.push({ kind: "numbers", tag: "Over weekly limit", text: `Over the weekly limit: ${h(week)} reported this week against ${h(p.weeklyLimitMinutes)}.` });
   }
   if (p.kind === "fixed" && p.workableMinutes && p.totalMinutes > p.workableMinutes) {
-    out.push({ kind: "numbers", text: `Fixed budget used up: ${h(p.totalMinutes)} worked of ${h(p.workableMinutes)} the price covers.` });
+    out.push({
+      kind: "numbers",
+      tag: "Budget used up",
+      text: `Fixed budget used up: ${h(p.totalMinutes)} worked of ${h(p.workableMinutes)} the price covers.`,
+    });
   }
 
   // Short of the quota (owner 2026-11-28): the hours come from the reports (project tab), never from what the Chat says. Judged on the last full
@@ -58,26 +64,51 @@ export function numberReasons(p: HealthNumbers): HealthReason[] {
     p.lastReportDay &&
     daysBetween(p.lastReportDay, p.today) < SILENT_DAYS
   ) {
-    out.push({ kind: "numbers", text: `Short of the weekly quota: ${h(lastFull)} reported last week against ${h(p.weeklyLimitMinutes)}.` });
+    out.push({
+      kind: "numbers",
+      tag: "Short of quota",
+      text: `Short of the weekly quota: ${h(lastFull)} reported last week against ${h(p.weeklyLimitMinutes)}.`,
+    });
   }
 
   // Hours falling away: the last two FULL weeks (this week is still running) against the four before them.
   const recent = ((p.weekMinutes[1] ?? 0) + (p.weekMinutes[2] ?? 0)) / 2;
   const usual = (p.weekMinutes.slice(3, 7).reduce((a, b) => a + b, 0) || 0) / 4;
   if (usual >= FALLING_MIN_USUAL_MINUTES && recent < usual * FALLING_RATIO) {
-    out.push({ kind: "numbers", text: `Hours are falling: about ${h(recent)} a week lately against ${h(usual)} before.` });
+    out.push({ kind: "numbers", tag: "Hours falling", text: `Hours are falling: about ${h(recent)} a week lately against ${h(usual)} before.` });
   }
 
   if (p.lastReportDay) {
     const quiet = daysBetween(p.lastReportDay, p.today);
-    if (quiet >= SILENT_DAYS) out.push({ kind: "numbers", text: `No report for ${quiet} days (last ${p.lastReportDay}).` });
+    if (quiet >= SILENT_DAYS) out.push({ kind: "numbers", tag: `No report ${quiet} days`, text: `No report for ${quiet} days (last ${p.lastReportDay}).` });
   }
   return out;
 }
 
-export type ChatHealth = { level: "ok" | "watch" | "red"; reasons: Array<{ text: string; threads?: string | null }> };
+export type ChatHealth = { level: "ok" | "watch" | "red"; reasons: Array<{ text: string; tag?: string | null; threads?: string | null }> };
+
+// A reason stored before Claude wrote tags has none: pick the nearest label from its wording. First match wins.
+const TAG_WORDS: Array<[RegExp, string]> = [
+  [/suspend|disapprov|banned|blocked account|account.*(?:locked|restricted)/i, "Account suspended"],
+  [/threat|leave|cancel|stop working|look for another|end the (?:contract|engagement)|discourag|doubt about continuing|paused/i, "At risk of leaving"],
+  [/unhappy|upset|complain|angry|frustrat|escalat|not happy/i, "Client unhappy"],
+  [/dispute|refund|payment|invoice|not pay|charge/i, "Payment or hours dispute"],
+  [/deadline|slipp|missed|overdue|late|launch.*(?:target|date)/i, "Deadline missed"],
+  [/no sale|no purchase|roas|low conversion|weak result|results? (?:are|is) weak|no result|rankings? fell|fell from/i, "No results yet"],
+  [/rework|repeated mistake|error|wrong|bug|broke|fail/i, "Mistakes or rework"],
+  [
+    /not (?:replied|answered|responded|reviewed)|no (?:client )?(?:reply|answer|response|feedback)|awaiting|waiting for (?:the )?client|client has not|slow repl/i,
+    "Waiting on client",
+  ],
+  [/blocked|stalled|no progress|not started|still not/i, "Work blocked"],
+];
+export function tagFromText(text: string): string {
+  return TAG_WORDS.find(([re]) => re.test(text))?.[1] ?? "Needs attention";
+}
 
 export interface ProjectHealth {
+  /** The distinct tags of this project's reasons, in the order of the reasons (the chat ones first, then the numbers). */
+  tags: string[];
   red: boolean;
   /** A milder chat concern ("watch"): shown, not red. */
   watch: boolean;
@@ -96,8 +127,15 @@ export function combineHealth(chatIn: readonly ChatHealth[], numbers: readonly H
     return reasons.length === 0 && c.level !== "ok" && c.reasons.length > 0 ? { level: "ok" as const, reasons } : { ...c, reasons };
   });
   const reasons: HealthReason[] = [
-    ...chat.filter((c) => c.level !== "ok").flatMap((c) => c.reasons.map((r) => ({ kind: "chat" as const, text: r.text, threads: r.threads ?? null }))),
+    ...chat
+      .filter((c) => c.level !== "ok")
+      .flatMap((c) => c.reasons.map((r) => ({ kind: "chat" as const, tag: r.tag?.trim() || tagFromText(r.text), text: r.text, threads: r.threads ?? null }))),
     ...numbers,
   ];
-  return { red: numbers.length > 0 || chat.some((c) => c.level === "red"), watch: chat.some((c) => c.level === "watch"), reasons };
+  return {
+    tags: [...new Set(reasons.map((r) => r.tag))].sort((x, y) => Number(x === "Needs attention") - Number(y === "Needs attention")),
+    red: numbers.length > 0 || chat.some((c) => c.level === "red"),
+    watch: chat.some((c) => c.level === "watch"),
+    reasons,
+  };
 }

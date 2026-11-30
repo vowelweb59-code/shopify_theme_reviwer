@@ -30,7 +30,7 @@ export interface ReviewOpportunity {
 /** Claude Code's judgement of the project from its Chat space (owner, 2026-11-28: "if the project is going in the incorrect direction, highlight it in red"). */
 export interface ReviewHealth {
   level: HealthLevel;
-  reasons: Array<{ text: string; threads: string | null }>;
+  reasons: Array<{ text: string; tag: string | null; threads: string | null }>;
 }
 export interface SpaceReview {
   space: string;
@@ -97,7 +97,11 @@ function parseHealth(raw: unknown): ReviewHealth | null {
   const list = Array.isArray(h.reasons) ? h.reasons : [];
   const reasons = list.map((r, i) => {
     const x = (r ?? {}) as Record<string, unknown>;
-    return { text: str(x.text, `health.reasons[${i}].text`, true)!, threads: str(x.threads, `health.reasons[${i}].threads`) };
+    return {
+      text: str(x.text, `health.reasons[${i}].text`, true)!,
+      tag: str(x.tag, `health.reasons[${i}].tag`)?.slice(0, 32) ?? null,
+      threads: str(x.threads, `health.reasons[${i}].threads`),
+    };
   });
   // A red or watch level must say why; "ok" carries no reasons.
   if (h.level !== "ok" && reasons.length === 0) throw new Error("health.reasons must say why when the level is watch or red");

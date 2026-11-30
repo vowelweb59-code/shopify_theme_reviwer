@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combineHealth, numberReasons, type HealthNumbers } from "./health";
+import { combineHealth, numberReasons, tagFromText, type HealthNumbers } from "./health";
 
 const base: HealthNumbers = {
   status: "ACTIVE",
@@ -54,7 +54,7 @@ describe("numberReasons", () => {
 describe("combineHealth", () => {
   it("is red on a red chat judgement or any numeric signal, watch on a mild chat concern", () => {
     expect(combineHealth([{ level: "red", reasons: [{ text: "Client unhappy", threads: "T1" }] }], []).red).toBe(true);
-    expect(combineHealth([{ level: "ok", reasons: [] }], [{ kind: "numbers", text: "Over the weekly limit" }]).red).toBe(true);
+    expect(combineHealth([{ level: "ok", reasons: [] }], [{ kind: "numbers", tag: "Over weekly limit", text: "Over the weekly limit" }]).red).toBe(true);
     const w = combineHealth([{ level: "watch", reasons: [{ text: "Slow replies" }] }], []);
     expect(w).toMatchObject({ red: false, watch: true });
     expect(w.reasons[0]).toMatchObject({ kind: "chat", text: "Slow replies" });
@@ -62,13 +62,23 @@ describe("combineHealth", () => {
 
   it("drops Chat reasons about hours falling short: the numbers decide that", () => {
     const h = combineHealth([{ level: "red", reasons: [{ text: "Weekly hours are falling short of the quota" }] }], []);
-    expect(h).toEqual({ red: false, watch: false, reasons: [] });
+    expect(h).toEqual({ tags: [], red: false, watch: false, reasons: [] });
     const k = combineHealth([{ level: "red", reasons: [{ text: "Client threatened to leave" }, { text: "Hours below quota" }] }], []);
     expect(k.red).toBe(true);
     expect(k.reasons.map((r) => r.text)).toEqual(["Client threatened to leave"]);
   });
 
+  it("tags each project by its own trouble: Claude's tag, else the wording, numbers have their own", () => {
+    const h = combineHealth(
+      [{ level: "red", reasons: [{ text: "Google Ads account suspended", tag: "Ads suspended" }, { text: "The client is upset about the delay" }] }],
+      [{ kind: "numbers", tag: "Short of quota", text: "Short of the weekly quota" }]
+    );
+    expect(h.tags).toEqual(["Ads suspended", "Client unhappy", "Short of quota"]);
+    expect(tagFromText("Something odd")).toBe("Needs attention");
+    expect(tagFromText("Deadline of 9 Nov was missed")).toBe("Deadline missed");
+  });
+
   it("is clean when everything is fine", () => {
-    expect(combineHealth([{ level: "ok", reasons: [] }], [])).toEqual({ red: false, watch: false, reasons: [] });
+    expect(combineHealth([{ level: "ok", reasons: [] }], [])).toEqual({ tags: [], red: false, watch: false, reasons: [] });
   });
 });
