@@ -23,6 +23,8 @@ export type SalesSummary = {
   categoryMonths: MonthMatrixRow[];
   countries: (Metrics & { country: string })[];
   themesWithSales: { themeId: string; themeName: string }[];
+  /** The stores behind each theme's Unallocated sales, with their storefront status. */
+  unallocatedStores: { themeId: string; shopDomain: string; status: string; sales: number; gross: number }[];
 };
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });

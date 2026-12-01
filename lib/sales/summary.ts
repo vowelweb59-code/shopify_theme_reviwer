@@ -6,7 +6,7 @@ import { AnalyticsAggregate } from "@/models/analytics-aggregate";
 import { AnalyticsTheme } from "@/models/analytics-theme";
 import { SaleRecord } from "@/models/sale-record";
 import { SalesStore } from "@/models/sales-store";
-import { allocatePreset } from "./allocate";
+import { allocatePreset, unallocatedStores, type UnallocatedStore } from "./allocate";
 import { Theme } from "@/models/theme";
 import { buildSummary, type GaMonth, type SaleInput, type SalesSummary } from "./aggregate";
 import { listPresetCategories } from "./categories";
@@ -76,7 +76,9 @@ export function noCategoryLabel(themeName: string, preset: string, status: strin
   return `${themeName} (${note})`;
 }
 
-export async function getSalesSummary(query: SummaryQuery): Promise<SalesSummary & { themesWithSales: { themeId: string; themeName: string }[] }> {
+export async function getSalesSummary(
+  query: SummaryQuery
+): Promise<SalesSummary & { themesWithSales: { themeId: string; themeName: string }[]; unallocatedStores: UnallocatedStore[] }> {
   await connectToDatabase();
   const from = query.from && MONTH_RE.test(query.from) ? query.from : null;
   const to = query.to && MONTH_RE.test(query.to) ? query.to : null;
@@ -146,5 +148,6 @@ export async function getSalesSummary(query: SummaryQuery): Promise<SalesSummary
   return {
     ...buildSummary(inputs, ga, themeNames, industryLabel),
     themesWithSales: themes.map((t) => ({ themeId: String(t._id), themeName: t.name })),
+    unallocatedStores: unallocatedStores(inputs, (themeId, shop) => statusFor.get(`${themeId}|${shop}`)),
   };
 }

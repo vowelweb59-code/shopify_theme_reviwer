@@ -51,6 +51,8 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
   const unallocated = rows.find((r) => r.preset === UNALLOCATED) ?? null;
   const dropped = rows.find((r) => r.preset === DROPPED) ?? null;
   const total = theme.netSales;
+  const stuck = data.unallocatedStores.filter((x) => x.themeId === themeId);
+  const passwordStores = stuck.filter((x) => x.status === "password");
   const months = data.presetMonths
     .filter((r) => r.key.startsWith(`${themeId}|`))
     .map((r) => {
@@ -148,11 +150,12 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
                 </tr>
               )}
               {dropped && <DroppedLine r={dropped} total={total} />}
-              <UnallocatedLine r={unallocated} total={total} />
+              <UnallocatedLine r={unallocated} total={total} stores={stuck} />
             </tbody>
           </table>
         </div>
       )}
+      {passwordStores.length > 0 && <PasswordNotice stores={passwordStores} themeName={theme.themeName} />}
       {view === "table" && (
         <details className="group">
           <summary className="cursor-pointer text-sm text-primary hover:underline">Month by month</summary>
@@ -201,8 +204,55 @@ function DroppedLine({ r, total }: { r: PresetRow; total: number }) {
   );
 }
 
-function UnallocatedLine({ r, total }: { r: PresetRow | null; total: number }) {
-  const reasons = r?.category ? industryLabel(r.category) : "";
+const STATUS_WORDS: Record<string, string> = {
+  password: "behind a password page",
+  unavailable: "store closed",
+  error: "couldn't be checked",
+  pending: "not checked yet",
+  live: "live, preset not recognised",
+  dropped: "switched theme",
+};
+
+/** "3 behind a password page, 2 store closed" for the stores behind the Unallocated row. */
+function reasonSummary(stores: { status: string }[]): string {
+  const n = new Map<string, number>();
+  for (const s of stores) n.set(s.status, (n.get(s.status) ?? 0) + 1);
+  return [...n]
+    .sort((a, b) => (a[0] === "password" ? -1 : b[0] === "password" ? 1 : b[1] - a[1]))
+    .map(([status, c]) => `${c} ${STATUS_WORDS[status] ?? status}`)
+    .join(", ");
+}
+
+/** A visible notice when stores behind Unallocated sales are password-protected: their preset cannot be read from outside. */
+function PasswordNotice({ stores, themeName }: { stores: { shopDomain: string; sales: number; gross: number }[]; themeName: string }) {
+  const sales = stores.reduce((n, x) => n + x.sales, 0);
+  const gross = stores.reduce((n, x) => n + x.gross, 0);
+  return (
+    <div role="status" className="rounded-lg border border-status-warning-icon/40 bg-status-warning-bg px-3 py-2 text-sm text-status-warning-text">
+      <p className="font-medium">
+        {stores.length} {themeName} store{stores.length === 1 ? " is" : "s are"} password-protected ({formatCount(sales)} sale{sales === 1 ? "" : "s"},{" "}
+        {formatMoney(gross)}).
+      </p>
+      <p className="mt-0.5 text-xs">
+        The app cannot see their storefront, so their preset is unknown and their sales stay in Unallocated. Set the preset by hand in the Stores tab, or check
+        again once the password is off.
+      </p>
+      <p className="mt-1 text-xs">
+        {stores.map((x, i) => (
+          <span key={x.shopDomain}>
+            {i > 0 && ", "}
+            <a href={`https://${x.shopDomain}`} target="_blank" rel="noopener noreferrer" className="underline">
+              {x.shopDomain}
+            </a>
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+function UnallocatedLine({ r, total, stores }: { r: PresetRow | null; total: number; stores: { status: string }[] }) {
+  const reasons = stores.length ? reasonSummary(stores) : r?.category ? industryLabel(r.category) : "";
   return (
     <tr className="border-t-2 border-border-strong bg-surface-muted/60">
       <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold italic text-zinc-700 dark:text-zinc-300">

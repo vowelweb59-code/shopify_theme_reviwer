@@ -36,3 +36,26 @@ export function allocatePreset(store: StoreForAllocation | undefined, themeName:
   }
   return UNKNOWN;
 }
+
+export type UnallocatedStore = { themeId: string; shopDomain: string; status: string; sales: number; gross: number };
+
+/**
+ * The stores behind a theme's "Unallocated sales" (preset Unknown), each with its storefront status (password, unavailable, error, pending ...)
+ * and its net sales and revenue, biggest revenue first. The Presets tab uses it to say why the sales are unallocated, password pages first.
+ */
+export function unallocatedStores(
+  sales: readonly { themeId: string; shopDomain: string; chargeType: string; amount: number; preset: string }[],
+  statusOf: (themeId: string, shopDomain: string) => string | undefined
+): UnallocatedStore[] {
+  const out = new Map<string, UnallocatedStore>();
+  for (const s of sales) {
+    if (s.preset !== UNKNOWN) continue;
+    const key = `${s.themeId}|${s.shopDomain}`;
+    const row = out.get(key) ?? { themeId: s.themeId, shopDomain: s.shopDomain, status: statusOf(s.themeId, s.shopDomain) ?? "pending", sales: 0, gross: 0 };
+    if (s.chargeType === "refund") row.sales -= 1;
+    else if (s.chargeType === "sale") row.sales += 1;
+    row.gross = Math.round((row.gross + s.amount) * 100) / 100;
+    out.set(key, row);
+  }
+  return [...out.values()].sort((a, b) => b.gross - a.gross || a.shopDomain.localeCompare(b.shopDomain));
+}

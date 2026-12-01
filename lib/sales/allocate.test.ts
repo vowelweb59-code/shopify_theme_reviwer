@@ -25,3 +25,19 @@ describe("allocatePreset", () => {
     expect(allocatePreset(undefined, "Dynamic", OURS)).toBe(UNKNOWN);
   });
 });
+
+describe("unallocatedStores", () => {
+  it("lists the unallocated stores with their status, sales and revenue", async () => {
+    const { unallocatedStores } = await import("./allocate");
+    const sale = (shopDomain: string, preset: string, amount = 290, chargeType = "sale") => ({ themeId: "t", shopDomain, chargeType, amount, preset });
+    const list = unallocatedStores(
+      [sale("a", "Unknown"), sale("a", "Unknown", -290, "refund"), sale("b", "Unknown"), sale("b", "Unknown"), sale("c", "Ace"), sale("d", "Unknown", 100)],
+      (_t, shop) => ({ a: "password", b: "unavailable" })[shop]
+    );
+    expect(list.map((x) => [x.shopDomain, x.status, x.sales, x.gross])).toEqual([
+      ["b", "unavailable", 2, 580],
+      ["d", "pending", 1, 100],
+      ["a", "password", 0, 0],
+    ]);
+  });
+});
