@@ -230,3 +230,18 @@ describe("matchThemeForTab", () => {
     expect(matchThemeForTab("Adorn vs Noble", themes)).toBeNull();
   });
 });
+
+describe("shop email", () => {
+  it("reads the Shop Email column, lower case, and leaves it empty when the sheet has none", () => {
+    const withEmail = salesFromRows([
+      ["Date", "Shop Name", "Shop Domain", "Shop Email", "Country", "Charge Type", "Sale", "Fee", "Share"],
+      ["2026-01-05", "Shop A", "a.myshopify.com", "Owner@Shop-A.com", "US", "Theme sale", "100", "20", "80"],
+    ]);
+    expect(withEmail.sales[0].shopEmail).toBe("owner@shop-a.com");
+    const without = salesFromRows([
+      ["Date", "Shop Name", "Shop Domain", "Country", "Charge Type", "Sale", "Fee", "Share"],
+      ["2026-01-05", "Shop A", "a.myshopify.com", "US", "Theme sale", "100", "20", "80"],
+    ]);
+    expect(without.sales[0].shopEmail).toBe("");
+  });
+});

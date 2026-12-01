@@ -35,6 +35,16 @@ export async function importSales(themeId: Types.ObjectId | string, sales: Parse
     }
   }
 
+  // A sheet uploaded again fills in the email of rows imported before the column was kept (the row is found by its dedupe key).
+  const withEmail = docs.filter((d) => d.shopEmail);
+  if (withEmail.length > 0) {
+    await SaleRecord.bulkWrite(
+      withEmail.map((d) => ({
+        updateOne: { filter: { dedupeKey: d.dedupeKey, shopEmail: { $in: ["", null] } }, update: { $set: { shopEmail: d.shopEmail } } },
+      }))
+    );
+  }
+
   const domains = [...new Set(sales.map((s) => s.shopDomain))];
   let newStores = 0;
   if (domains.length > 0) {

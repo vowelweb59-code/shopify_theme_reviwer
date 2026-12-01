@@ -42,20 +42,22 @@ export async function themeReviewRows(themeId: string) {
   const theme = await Theme.findById(themeId).select("name themeStoreSlug").lean<{ name: string; themeStoreSlug?: string | null } | null>();
   if (!theme) return null;
   const sales = await SaleRecord.find({ themeId })
-    .select("shopDomain shopName country soldAt chargeType")
+    .select("shopDomain shopName shopEmail country soldAt chargeType")
     .sort({ soldAt: 1 })
-    .lean<Array<{ shopDomain: string; shopName?: string; country?: string; soldAt: Date; chargeType: string }>>();
+    .lean<Array<{ shopDomain: string; shopName?: string; shopEmail?: string; country?: string; soldAt: Date; chargeType: string }>>();
   const byStore = new Map<string, Customer>();
   for (const s of sales) {
     const c = byStore.get(s.shopDomain) ?? {
       shopDomain: s.shopDomain,
       shopName: "",
+      shopEmail: "",
       country: "",
       firstBought: s.soldAt.toISOString().slice(0, 10),
       sales: 0,
       refunds: 0,
     };
     if (s.shopName) c.shopName = s.shopName;
+    if (s.shopEmail) c.shopEmail = s.shopEmail;
     if (s.country) c.country = s.country;
     if (s.chargeType === "refund") c.refunds++;
     else c.sales++;

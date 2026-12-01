@@ -5,7 +5,16 @@ import { useApi } from "@/app/analytics/_components/useApi";
 
 type ThemeRow = { id: string; name: string; slug: string | null; customers: number };
 type Review = { store: string; date: string | null; text: string; sharedBy?: number };
-type Row = { shopDomain: string; shopName: string; country: string; firstBought: string; sales: number; refunds: number; review: Review | null };
+type Row = {
+  shopDomain: string;
+  shopName: string;
+  shopEmail: string;
+  country: string;
+  firstBought: string;
+  sales: number;
+  refunds: number;
+  review: Review | null;
+};
 type Detail = { theme: { id: string; name: string }; rows: Row[]; unmatched: Review[]; totalReviews: number; reviewError: string | null };
 
 const fmt = (d: string | null) =>
@@ -66,6 +75,7 @@ export function ReviewsView() {
               <thead className="bg-primary-tint text-left text-xs text-primary-tint-text">
                 <tr>
                   <th className="px-4 py-2 font-medium">Store</th>
+                  <th className="px-4 py-2 font-medium">Email</th>
                   <th className="px-4 py-2 font-medium">Country</th>
                   <th className="px-4 py-2 font-medium">Bought</th>
                   {filter === "taken" && <th className="px-4 py-2 font-medium">Review</th>}
@@ -85,6 +95,15 @@ export function ReviewsView() {
                         {r.shopDomain}
                       </a>
                     </td>
+                    <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-400">
+                      {r.shopEmail ? (
+                        <a href={`mailto:${r.shopEmail}`} className="hover:text-primary hover:underline">
+                          {r.shopEmail}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-400">{r.country || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-zinc-600 dark:text-zinc-400">
                       {fmt(r.firstBought)}
@@ -100,7 +119,7 @@ export function ReviewsView() {
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-6 text-center text-zinc-500">
+                    <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">
                       No customers here.
                     </td>
                   </tr>

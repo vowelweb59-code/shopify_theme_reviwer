@@ -11,6 +11,8 @@ export type ParsedSale = {
   month: string;
   shopName: string;
   shopDomain: string;
+  /** The buyer's email from the sheet's "Shop Email" column ("" when the sheet has none). */
+  shopEmail: string;
   country: string;
   chargeType: string;
   amount: number;
@@ -66,6 +68,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   date: ["date", "sale date", "created at", "charge date"],
   shopName: ["shop name", "store name", "shop"],
   shopDomain: ["shop domain", "store domain", "domain", "store url", "shop url", "myshopify domain"],
+  shopEmail: ["shop email", "store email", "customer email", "contact email", "email"],
   country: ["country", "shop country"],
   chargeType: ["charge type", "type"],
   amount: ["sale", "partner sale", "amount", "price", "gross"],
@@ -271,6 +274,11 @@ export function salesFromRows(rows: string[][], { headerOptional = false } = {})
       continue;
     }
 
+    // The email sits under "Shop Email" (some tabs have it a column off, like the preset columns): the header cell if it holds an email, else the
+    // first email-looking cell of the row.
+    const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+    const shopEmail = (EMAIL_RE.test(get(idx.shopEmail)) ? get(idx.shopEmail) : (cells.find((c) => EMAIL_RE.test(c)) ?? "")).toLowerCase();
+
     const chargeIdx = cells.findIndex((c, i) => i > domainIdx && CHARGE_RE.test(c));
     let moneyIdx = -1;
     for (let i = Math.max(chargeIdx, domainIdx) + 1; i + 2 < cells.length; i++) {
@@ -295,6 +303,7 @@ export function salesFromRows(rows: string[][], { headerOptional = false } = {})
       month: soldAt.toISOString().slice(0, 7),
       shopName: fixMojibake(get(idx.shopName)),
       shopDomain,
+      shopEmail,
       country,
       chargeType,
       amount,

@@ -13,6 +13,8 @@ const saleRecordSchema = new Schema(
     shopName: { type: String, default: "" },
     /** Lowercase host, e.g. "abc123.myshopify.com". */
     shopDomain: { type: String, required: true, lowercase: true, trim: true },
+    /** The buyer's email from the sheet's "Shop Email" column (added 2026-12-01, to check Theme Store reviewers). */
+    shopEmail: { type: String, default: "" },
     country: { type: String, default: "" },
     /** "sale" | "refund" | anything else the sheet says, lowercased. */
     chargeType: { type: String, required: true },

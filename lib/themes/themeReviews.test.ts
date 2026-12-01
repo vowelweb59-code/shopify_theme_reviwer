@@ -20,7 +20,7 @@ describe("parseReviewsPage", () => {
 });
 
 describe("matchReviews", () => {
-  const c = (shopName: string, shopDomain: string) => ({ shopName, shopDomain, country: "", firstBought: "2026-01-01", sales: 1, refunds: 0 });
+  const c = (shopName: string, shopDomain: string) => ({ shopName, shopDomain, shopEmail: "", country: "", firstBought: "2026-01-01", sales: 1, refunds: 0 });
   it("matches by shop name or domain, and lists reviews that match no customer", () => {
     expect(normStore("mysavera.myshopify.com")).toBe("mysavera");
     expect(normStore("Mysavera.in")).toBe("mysavera");

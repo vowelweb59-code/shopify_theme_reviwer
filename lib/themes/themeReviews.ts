@@ -51,6 +51,8 @@ export function normStore(s: string): string {
 export interface Customer {
   shopDomain: string;
   shopName: string;
+  /** The buyer's email from the sales sheet (latest non-empty), "" when the sheet had none. */
+  shopEmail: string;
   country: string;
   firstBought: string;
   sales: number;
