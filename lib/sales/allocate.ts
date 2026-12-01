@@ -5,10 +5,13 @@
 //  2. A sale with no preset whose store now runs a theme that is not ours (it switched away) is counted as "Dropped".
 //  3. A sale with no preset whose store sits behind a Shopify password page (its storefront cannot be read) is **Password protected**
 //     (owner 2026-12-01: a classification of its own, like Dropped).
-//  4. Anything else without a preset (closed store, password page, could not be read) stays "Unknown", shown as Unallocated.
+//  4. A sale with no preset whose store is closed, or whose preset was set by hand to "Closed", is **Store closed**.
+//  5. Anything else without a preset (closed store, password page, could not be read) stays "Unknown", shown as Unallocated.
 
 export const DROPPED = "Dropped";
 export const PASSWORD = "Password protected";
+/** A closed store: Shopify answers "store unavailable" (status), or someone set the preset by hand to "Closed" (owner 2026-12-01: the same thing, one row). */
+export const STORE_CLOSED = "Store closed";
 /** Refunds are never counted inside a preset: every refund of a theme is its own "Refund" row (owner 2026-12-01). */
 export const REFUND = "Refund";
 export const UNKNOWN = "Unknown";
@@ -19,6 +22,16 @@ export type StoreForAllocation = {
   manualPreset?: string | null;
   liveThemeName?: string | null;
   liveSchemaName?: string | null;
+};
+
+/** Presets set by hand that are really a state of the store ("Closed", "Switched", "Password"). */
+const STATE_PRESETS: Record<string, string> = {
+  closed: STORE_CLOSED,
+  "store closed": STORE_CLOSED,
+  switched: DROPPED,
+  dropped: DROPPED,
+  password: PASSWORD,
+  "password protected": PASSWORD,
 };
 
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
@@ -34,12 +47,16 @@ export function allocatePreset(store: StoreForAllocation | undefined, themeName:
   };
 
   const chosen = store.manualPreset ?? store.detectedPreset ?? null;
+  // A preset typed by hand as one of these states is the same classification as the detected state.
+  const asState = chosen ? STATE_PRESETS[norm(chosen)] : undefined;
+  if (asState) return asState;
   if (chosen) return otherOurs(chosen) ? themeName : chosen;
 
   if (store.status === "dropped") {
     return otherOurs(store.liveSchemaName) || otherOurs(store.liveThemeName) ? themeName : DROPPED;
   }
   if (store.status === "password") return PASSWORD;
+  if (store.status === "unavailable") return STORE_CLOSED;
   return UNKNOWN;
 }
 

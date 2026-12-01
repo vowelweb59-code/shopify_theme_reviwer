@@ -6,13 +6,14 @@ import { formatCount, formatMoney, formatMonth } from "./shared";
 // Hand-made SVG / CSS charts for one theme's presets (no chart library in the app): bars, donut and stacked months. The same items feed all
 // of them; a chart can show sales (count) or revenue ($).
 
-export type ChartItem = { label: string; sales: number; revenue: number; kind: "preset" | "dropped" | "password" | "unallocated" };
+export type ChartItem = { label: string; sales: number; revenue: number; kind: "preset" | "dropped" | "password" | "closed" | "unallocated" };
 export type Metric = "sales" | "revenue";
 
 const PALETTE = ["#4f46e5", "#0ea5e9", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#f97316"];
 const OTHER = "#a1a1aa";
 const DROPPED_COLOR = "#d97706";
 const PASSWORD_COLOR = "#0891b2";
+const CLOSED_COLOR = "#a8a29e";
 const UNALLOCATED_COLOR = "#52525b";
 
 const value = (i: ChartItem, m: Metric) => (m === "sales" ? i.sales : i.revenue);
@@ -25,6 +26,7 @@ function colorOf(items: ChartItem[]): (label: string) => string {
     const item = items.find((i) => i.label === label);
     if (item?.kind === "dropped") return DROPPED_COLOR;
     if (item?.kind === "password") return PASSWORD_COLOR;
+    if (item?.kind === "closed") return CLOSED_COLOR;
     if (item?.kind === "unallocated") return UNALLOCATED_COLOR;
     const idx = presets.indexOf(label);
     return idx >= 0 && idx < PALETTE.length ? PALETTE[idx] : OTHER;

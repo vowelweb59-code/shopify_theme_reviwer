@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DROPPED, PASSWORD, REFUND, UNKNOWN } from "@/lib/sales/allocate";
+import { DROPPED, PASSWORD, REFUND, STORE_CLOSED, UNKNOWN } from "@/lib/sales/allocate";
 import { industryLabel } from "@/lib/themes/industries";
 import { PresetBars, PresetDonut, PresetMonthly, type ChartItem, type Metric } from "./PresetCharts";
 import { MonthMatrix, SalesCell, SectionTitle, formatCount, formatMoney, shareOf, type SalesSummary } from "./shared";
@@ -23,7 +23,7 @@ export function PresetsTab({ data }: { data: SalesSummary; multiTheme: boolean }
     <div className="flex flex-col gap-6">
       <SectionTitle
         title="Sales by preset"
-        description={`One table per theme. "Dropped" is sales whose store now runs a theme that is not ours; "Password protected" is stores behind a Shopify password page. "Refunds" is every refund of the theme, kept out of the presets. The last row, "Unallocated sales", is what could not be given to a preset: the store is closed or its preset could not be read from its live storefront (see the Stores tab). A store that has since bought another of our themes stays counted under this theme's main preset.`}
+        description={`One table per theme. "Dropped" is sales whose store now runs a theme that is not ours; "Password protected" is stores behind a Shopify password page; "Store closed" is closed stores. "Refunds" is every refund of the theme, kept out of the presets. The last row, "Unallocated sales", is what could not be given to a preset: its preset could not be read from its live storefront (see the Stores tab). A store that has since bought another of our themes stays counted under this theme's main preset.`}
       />
       {themes.length === 0 && <p className="text-sm text-zinc-500">No sales imported yet.</p>}
       {themes.map((themeId) => (
@@ -43,21 +43,32 @@ const VIEWS: { id: View; label: string }[] = [
 
 /** Month table order: presets first, then Dropped, then Unallocated sales last. */
 const rank = (label: string) =>
-  label === "Unallocated sales" ? 3 : label === "Refunds" ? 2 : label === "Password protected" ? 1.5 : label.startsWith("Dropped") ? 1 : 0;
+  label === "Unallocated sales"
+    ? 3
+    : label === "Refunds"
+      ? 2
+      : label === "Store closed"
+        ? 1.7
+        : label === "Password protected"
+          ? 1.5
+          : label.startsWith("Dropped")
+            ? 1
+            : 0;
 
 function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }) {
   const theme = data.themes.find((t) => t.themeId === themeId)!;
   const rows = data.presets.filter((p) => p.themeId === themeId);
   const presets = rows
-    .filter((r) => r.preset !== UNALLOCATED && r.preset !== DROPPED && r.preset !== PASSWORD && r.preset !== REFUND)
+    .filter((r) => r.preset !== UNALLOCATED && r.preset !== DROPPED && r.preset !== PASSWORD && r.preset !== STORE_CLOSED && r.preset !== REFUND)
     .sort((a, b) => b.gross - a.gross || b.netSales - a.netSales);
   const unallocated = rows.find((r) => r.preset === UNALLOCATED) ?? null;
   const dropped = rows.find((r) => r.preset === DROPPED) ?? null;
   const password = rows.find((r) => r.preset === PASSWORD) ?? null;
+  const closed = rows.find((r) => r.preset === STORE_CLOSED) ?? null;
   const refunds = rows.find((r) => r.preset === REFUND) ?? null;
   const total = theme.netSales;
   const stuck = data.unallocatedStores.filter((x) => x.themeId === themeId);
-  // Every row together must equal the theme's total (presets + Dropped + Password protected + Refunds + Unallocated).
+  // Every row together must equal the theme's total (presets + Dropped + Password protected + Store closed + Refunds + Unallocated).
   const rowSales = rows.reduce((n, r) => n + r.netSales, 0);
   const rowGross = Math.round(rows.reduce((n, r) => n + r.gross, 0) * 100) / 100;
   const matches = rowSales === total && Math.abs(rowGross - theme.gross) < 0.01;
@@ -74,9 +85,11 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
               ? "Dropped (now on another theme)"
               : preset === PASSWORD
                 ? "Password protected"
-                : preset === REFUND
-                  ? "Refunds"
-                  : preset,
+                : preset === STORE_CLOSED
+                  ? "Store closed"
+                  : preset === REFUND
+                    ? "Refunds"
+                    : preset,
       };
     })
     .sort((a, b) => rank(a.label) - rank(b.label) || b.total.netSales - a.total.netSales);
@@ -86,6 +99,7 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
   const items: ChartItem[] = [
     ...presets.map((r) => ({ label: r.preset, sales: r.netSales, revenue: r.gross, kind: "preset" as const })),
     ...(dropped ? [{ label: "Dropped (now on another theme)", sales: dropped.netSales, revenue: dropped.gross, kind: "dropped" as const }] : []),
+    ...(closed ? [{ label: "Store closed", sales: closed.netSales, revenue: closed.gross, kind: "closed" as const }] : []),
     ...(password ? [{ label: "Password protected", sales: password.netSales, revenue: password.gross, kind: "password" as const }] : []),
     ...(unallocated ? [{ label: "Unallocated sales", sales: unallocated.netSales, revenue: unallocated.gross, kind: "unallocated" as const }] : []),
   ];
@@ -172,6 +186,7 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
               )}
               {dropped && <DroppedLine r={dropped} total={total} />}
               {password && <PasswordLine r={password} total={total} />}
+              {closed && <ClosedLine r={closed} total={total} />}
               {refunds && <RefundLine r={refunds} total={total} />}
               <UnallocatedLine r={unallocated} total={total} stores={stuck} />
             </tbody>
@@ -296,6 +311,24 @@ function RefundLine({ r, total }: { r: PresetRow; total: number }) {
       <td className="px-3 py-2 text-right tabular-nums text-status-fail-text">-{formatCount(r.refunds)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{shareOf(r.netSales, total)}</td>
       <td className="px-3 py-2 text-right tabular-nums text-status-fail-text">{formatMoney(r.gross)}</td>
+    </tr>
+  );
+}
+
+/** Sales whose store is closed (Shopify says "store unavailable"), or was set to Closed by hand: one row for both. */
+function ClosedLine({ r, total }: { r: PresetRow; total: number }) {
+  return (
+    <tr className="border-t border-border-subtle bg-surface-muted/30">
+      <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium italic text-zinc-700 dark:text-zinc-300">
+        Store closed
+      </th>
+      <td className="px-3 py-2 text-xs text-zinc-500">Store is closed or unavailable</td>
+      <td className="px-3 py-2 text-right tabular-nums">{formatCount(r.stores)}</td>
+      <td className="px-3 py-2 text-right">
+        <SalesCell m={r} />
+      </td>
+      <td className="px-3 py-2 text-right tabular-nums">{shareOf(r.netSales, total)}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{formatMoney(r.gross)}</td>
     </tr>
   );
 }

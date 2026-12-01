@@ -63,7 +63,14 @@ const STATUS_NOTE: Record<string, string> = {
   error: "couldn't check",
   pending: "not checked yet",
 };
-const MANUAL_STATUS: Record<string, string> = { closed: "store closed", switched: "switched", password: "password page" };
+const MANUAL_STATUS: Record<string, string> = {
+  closed: "store closed",
+  switched: "switched",
+  password: "password page",
+  "store closed": "store closed",
+  dropped: "switched",
+  "password protected": "password page",
+};
 
 /**
  * The category name for a sale whose preset has no Theme Store category:

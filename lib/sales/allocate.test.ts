@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DROPPED, PASSWORD, UNKNOWN, allocatePreset } from "./allocate";
+import { DROPPED, PASSWORD, STORE_CLOSED, UNKNOWN, allocatePreset } from "./allocate";
 
 const OURS = ["Adorn", "Dynamic", "Soft", "Zeal"];
 
@@ -22,8 +22,13 @@ describe("allocatePreset", () => {
     expect(allocatePreset({ status: "password" }, "Dynamic", OURS)).toBe(PASSWORD);
     expect(allocatePreset({ status: "password", detectedPreset: "Ace" }, "Dynamic", OURS)).toBe("Ace");
   });
-  it("leaves a closed or unreadable store unallocated", () => {
-    expect(allocatePreset({ status: "unavailable" }, "Dynamic", OURS)).toBe(UNKNOWN);
+  it("puts a closed store, and a preset set by hand to Closed, in Store closed", () => {
+    expect(allocatePreset({ status: "unavailable" }, "Dynamic", OURS)).toBe(STORE_CLOSED);
+    expect(allocatePreset({ manualPreset: "Closed" }, "Dynamic", OURS)).toBe(STORE_CLOSED);
+    expect(allocatePreset({ status: "live", manualPreset: "closed" }, "Dynamic", OURS)).toBe(STORE_CLOSED);
+    expect(allocatePreset({ manualPreset: "Switched" }, "Dynamic", OURS)).toBe(DROPPED);
+  });
+  it("leaves an unreadable store unallocated", () => {
     expect(allocatePreset({ status: "error" }, "Dynamic", OURS)).toBe(UNKNOWN);
     expect(allocatePreset(undefined, "Dynamic", OURS)).toBe(UNKNOWN);
   });
