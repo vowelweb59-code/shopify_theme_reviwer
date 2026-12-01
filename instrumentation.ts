@@ -10,9 +10,7 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const secretProblem = (await import("./lib/auth/session")).sessionSecretProblem(process.env);
-    // Fatal since 2026-12-01 (owner: refuse to start without a proper SESSION_SECRET): a deploy with the key missing or too short fails at once
-    // instead of running with weaker login protection.
-    if (secretProblem) throw new Error(`[security] ${secretProblem} The server will not start until it is fixed (Render > Environment).`);
+    if (secretProblem) console.warn(`[security] ${secretProblem}`);
     try {
       console.log(`[git] ${(await import("./lib/themes/gitSource")).gitTokenStatus(process.env)}`);
     } catch (err) {

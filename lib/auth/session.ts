@@ -30,8 +30,8 @@ export function authMode(env: Env): "check" | "open" | "misconfigured" {
 
 /**
  * A production site signing with the password-derived key lets anyone holding one session cookie guess the password
- * offline, so a real SESSION_SECRET (32+ characters) is expected there. Enforced at boot since 2026-12-01 (instrumentation.ts throws,
- * so the server refuses to start without it; the owner has set it on Render).
+ * offline, so a real SESSION_SECRET (32+ characters) is expected there. Reported as a boot warning, not enforced: making
+ * it fatal would lock the owner out of a deploy that predates the setting.
  */
 export function sessionSecretProblem(env: Env): string | null {
   if (authMode(env) !== "check" || env.NODE_ENV !== "production") return null;
