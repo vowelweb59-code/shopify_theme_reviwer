@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Store, TrendingUp, TrendingDown, ExternalLink } from "lucide-react";
 import { PageContainer } from "@/app/_components/shell/PageContainer";
@@ -13,9 +12,7 @@ import { formatDateTime } from "@/app/_components/formatDate";
 import { INDUSTRIES } from "@/lib/themes/industries";
 import { ThemeCategoriesTab } from "./_components/ThemeCategoriesTab";
 import { PotentialAffiliatesTab } from "./_components/PotentialAffiliatesTab";
-import { GoogleAdsTab } from "./_components/GoogleAdsTab";
 import { SuggestedAppsTab } from "./_components/SuggestedAppsTab";
-import { ShopifyAppStoreTab } from "./_components/ShopifyAppStoreTab";
 
 type DemoStoreRecord = {
   _id: string;
@@ -199,8 +196,6 @@ const VIEW_TABS = [
   { key: "categories", label: "Theme Categories" },
   { key: "apps", label: "Suggested Apps" },
   { key: "affiliates", label: "Potential Affiliates" },
-  { key: "appstore", label: "Shopify App Store" },
-  { key: "ads", label: "Google Ads" },
 ] as const;
 
 export default function DemoStorePage() {
@@ -216,9 +211,7 @@ function DemoStoreView() {
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [activeStore, setActiveStore] = useState<string | null>(null);
-  // Google's sign-in sends the user back here with ?tab=ads.
-  const searchParams = useSearchParams();
-  const [view, setView] = useState<(typeof VIEW_TABS)[number]["key"]>(searchParams.get("tab") === "ads" ? "ads" : "history");
+  const [view, setView] = useState<(typeof VIEW_TABS)[number]["key"]>("history");
 
   const [rankingData, setRankingData] = useState<RankingData | null>(null);
   const [rankingLoading, setRankingLoading] = useState(true);
@@ -734,18 +727,6 @@ function DemoStoreView() {
       {view === "affiliates" && (
         <div role="tabpanel" id="view-panel-affiliates" aria-labelledby="view-tab-affiliates">
           <PotentialAffiliatesTab />
-        </div>
-      )}
-
-      {view === "appstore" && (
-        <div role="tabpanel" id="view-panel-appstore" aria-labelledby="view-tab-appstore">
-          <ShopifyAppStoreTab />
-        </div>
-      )}
-
-      {view === "ads" && (
-        <div role="tabpanel" id="view-panel-ads" aria-labelledby="view-tab-ads">
-          <GoogleAdsTab />
         </div>
       )}
     </PageContainer>

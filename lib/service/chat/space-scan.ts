@@ -49,7 +49,6 @@ export async function isLinkedSpace(space: string): Promise<boolean> {
 }
 
 export interface StoredSpaceReview {
-  projectId: string | null;
   review: SpaceReview;
 }
 
@@ -58,7 +57,6 @@ export async function loadSpaceReviews(): Promise<StoredSpaceReview[]> {
   await connectToDatabase();
   const docs = await ServiceSpaceReview.find().lean();
   return docs.map((d) => ({
-    projectId: d.projectId ?? null,
     review: {
       space: d._id,
       client: d.client ?? null,

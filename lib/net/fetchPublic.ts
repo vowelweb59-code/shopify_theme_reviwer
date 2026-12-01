@@ -1,4 +1,4 @@
-// The one way the crawlers of public pages (Theme Store, App Store, Partner Directory) fetch a page: a browser-like User-Agent, a
+// The one way the crawlers of public pages (Theme Store, Partner Directory) fetch a page: a browser-like User-Agent, a
 // timeout, and a wait-and-retry when the site answers 429. Fixed hosts only; user-supplied URLs go through lib/net/publicUrl.ts.
 
 export const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";

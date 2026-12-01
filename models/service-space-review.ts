@@ -8,8 +8,6 @@ const serviceSpaceReviewSchema = new Schema(
   {
     _id: { type: String, required: true },
     client: { type: String, default: null },
-    // Legacy: the first link was stored here (2026-11-26); links now live in service_project_spaces (models/service-project-space.ts) and win.
-    projectId: { type: String, default: null, index: true },
     reviewedAt: { type: Date, required: true },
     source: { type: String, default: null },
     tasks: [

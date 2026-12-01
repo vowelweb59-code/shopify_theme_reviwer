@@ -13,7 +13,7 @@ The core audit pipeline is fully deterministic: **no AI API, no embeddings, no v
 | Theme audit (upload a ZIP, rules, reports, re-audit diff, Sheets export) | `/audit`, `/reports`, `/rules`, `/enhancements`, `/themes` |
 | Projects, team, Chat time reports, current work | `/projects`, `/team`, `/current-work` |
 | GA4 analytics, installs, sales | `/analytics`, `/sales` |
-| Demo-store tracker, Theme Store and App Store data | `/demo-store` |
+| Demo-store tracker, Theme Store data | `/demo-store` |
 | Page speed, insights, maintenance | `/page-speed`, `/insights`, `/maintenance` |
 | Service team (hours from TIMER STATUS, projects, review) | `/service` |
 | Attendance (leave announcements vs reports) | `/attendance` |

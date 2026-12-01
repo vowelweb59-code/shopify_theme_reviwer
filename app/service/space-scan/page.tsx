@@ -21,8 +21,6 @@ export default async function SpaceScanPage({ searchParams }: { searchParams: Pr
     if (!list.some((x) => x.space === space)) spacesOf.set(projectId, [...list, { space, name }]);
   };
   for (const l of links) add(l.projectId, l.space, l.displayName);
-  const linked = new Set(links.map((l) => l.space));
-  for (const s of stored) if (s.projectId && !linked.has(s.review.space)) add(s.projectId, s.review.space, s.review.client);
   const connected = new Set([...spacesOf.values()].flatMap((l) => l.map((x) => x.space)));
   const reviewOf = new Map(stored.map((s) => [s.review.space, s.review]));
   const unlinked = stored.filter((s) => !connected.has(s.review.space));

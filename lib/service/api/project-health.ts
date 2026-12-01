@@ -31,7 +31,7 @@ export async function loadProjectHealth(now = new Date()): Promise<Map<string, P
     loadAttribution(),
     loadAllTimeEntries(),
     ServiceProjectSpace.find().lean(),
-    ServiceSpaceReview.find().select("health projectId").lean(),
+    ServiceSpaceReview.find().select("health").lean(),
   ]);
 
   const today = istDate(now);
@@ -54,12 +54,11 @@ export async function loadProjectHealth(now = new Date()): Promise<Map<string, P
     }
   }
 
-  // Chat judgement per project: its connected spaces (the link rows, and the legacy link stored on a review).
+  // Chat judgement per project: its connected spaces (the link rows).
   const healthOfSpace = new Map(reviews.map((r) => [r._id, r.health as ChatHealth | null | undefined]));
   const spacesOf = new Map<string, Set<string>>();
   const addSpace = (projectId: string, space: string) => spacesOf.set(projectId, (spacesOf.get(projectId) ?? new Set()).add(space));
   for (const l of links) addSpace(l.projectId, l._id);
-  for (const r of reviews) if (r.projectId && !links.some((l) => l._id === r._id)) addSpace(r.projectId, r._id);
 
   const out = new Map<string, ProjectHealth>();
   for (const p of projects) {

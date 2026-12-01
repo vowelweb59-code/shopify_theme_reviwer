@@ -15,6 +15,7 @@ import { fetchGitZip } from "./gitSource";
 import { localUploadSource } from "./themeSource";
 import { uploadThemeVersion } from "./uploadThemeVersion";
 import { pickNextDueTheme } from "./autoAuditPlan";
+import { pruneThemeZips } from "./pruneZips";
 
 const LEASE_TTL_MS = 90 * 60 * 1000;
 const LEASE_KEY = "theme-auto-audit";
@@ -143,8 +144,10 @@ async function auditTheme(theme: ThemeRow): Promise<string | null> {
       const { buffer, commit } = await fetchGitZip(theme.gitRepoUrl, theme.gitBranch ?? null);
       if (commit !== theme.gitLastCommit) {
         const uploaded = await uploadThemeVersion(theme._id as never, new File([new Uint8Array(buffer)], `${theme.name}-${commit.slice(0, 8)}.zip`));
-        if (uploaded.ok) await Theme.updateOne({ _id: theme._id }, { $set: { gitLastCommit: commit } });
-        else gitNote = uploaded.error;
+        if (uploaded.ok) {
+          await Theme.updateOne({ _id: theme._id }, { $set: { gitLastCommit: commit } });
+          await pruneThemeZips(theme._id).catch(() => 0); // the code lives in Git: keep only the newest stored ZIP (owner 2026-12-01)
+        } else gitNote = uploaded.error;
       }
     } catch (err) {
       gitNote = err instanceof Error ? err.message : String(err);

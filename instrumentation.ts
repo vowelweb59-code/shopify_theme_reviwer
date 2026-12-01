@@ -1,6 +1,6 @@
 // Next.js server-boot hook (stable, no config flag needed as of Next 15+).
 // Starts the background jobs once per server process — see lib/audit/recovery.ts (fails audits a restart cut off),
-// lib/demoStore/scheduler.ts, lib/themes/rankingScheduler.ts, lib/themeStore/scheduler.ts (daily Theme Store catalog read), lib/shopifyApps/scheduler.ts (daily App Store read) and
+// lib/demoStore/scheduler.ts, lib/themes/rankingScheduler.ts, lib/themeStore/scheduler.ts (daily Theme Store catalog read), and
 // lib/chat/scheduler.ts (Theme Status Group, every 5 minutes) and
 // lib/analytics/sync/scheduler.ts (GA4 sync). Guarded
 // to the nodejs runtime since these touch MongoDB/setTimeout, neither
@@ -22,7 +22,6 @@ export async function register() {
       ["theme-ranking", async () => (await import("./lib/themes/rankingScheduler")).startThemeRankingScheduler()],
       ["theme-store", async () => (await import("./lib/themeStore/scheduler")).startThemeStoreScheduler()],
       ["theme-auto-audit", async () => (await import("./lib/themes/autoAuditScheduler")).startThemeAutoAuditScheduler()],
-      ["shopify-apps", async () => (await import("./lib/shopifyApps/scheduler")).startShopifyAppsScheduler()],
       ["partners", async () => (await import("./lib/partners/scheduler")).startPartnerScheduler()],
       ["chat-sync", async () => (await import("./lib/chat/scheduler")).startChatSyncScheduler()],
       ["service-chat-sync", async () => (await import("./lib/service/chat/scheduler")).startServiceChatScheduler()],

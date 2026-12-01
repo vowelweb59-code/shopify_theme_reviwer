@@ -11,7 +11,7 @@ const TABS = [
   { href: "/reviews", label: "Reviews", hint: "Every customer per theme, with or without a Theme Store review" },
   { href: "/sales", label: "Sales", hint: "Theme sales next to GA4 Try Theme clicks and installs" },
   { href: "/analytics", label: "Analytics", hint: "GA4 traffic, installs and geography per theme" },
-  { href: "/demo-store", label: "Shopify Theme Store", hint: "Theme Store listings, rankings, demo stores and the App Store" },
+  { href: "/demo-store", label: "Shopify Theme Store", hint: "Theme Store listings, rankings and demo stores" },
 ] as const;
 
 // Themes >> Themes has two pages of its own: the theme list and Audit Rules (/insights, owner 2026-11-30).
