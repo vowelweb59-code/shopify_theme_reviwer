@@ -35,11 +35,8 @@ yarn-error.log*
 # ...except the template, which holds placeholders only and documents setup
 !.env.example
 
-# graphify: track graph.json/graph.html/GRAPH_REPORT.md (the merge driver in
-# .gitattributes expects graph.json to be versioned), but not its local cache
-# or the dated backup folders it creates before overwriting curated edits
-graphify-out/cache/
-graphify-out/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/
+# graphify (removed 2026-12-01, never used): keep any local graphify output out of git
+graphify-out/
 
 # Claude Code local permission overrides (personal, not shared)
 .claude/settings.local.json

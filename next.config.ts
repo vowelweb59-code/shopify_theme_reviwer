@@ -41,7 +41,6 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "*": [
       "./*.{md,pdf,png,xlsx}",
-      "./graphify-out/**",
       "./app/**",
       "./lib/**",
       "./models/**",

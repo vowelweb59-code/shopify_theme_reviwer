@@ -1,4 +1,4 @@
-// Project lifecycle (docs/graphify/module-dependencies.md).
+// Project lifecycle: which status can move to which.
 export type ProjectStatus = "NOT_STARTED" | "ACTIVE" | "BLOCKED" | "WAITING_FOR_CLIENT" | "ON_HOLD" | "PARTIAL_HOLD" | "COMPLETED" | "CANCELLED" | "ARCHIVED";
 
 export const PROJECT_STATUSES: readonly ProjectStatus[] = [

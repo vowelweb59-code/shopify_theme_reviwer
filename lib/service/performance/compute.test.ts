@@ -43,7 +43,6 @@ describe("computePerformance", () => {
     expect(m.ratedProjects).toBe(2);
     // 5 stars (weight 2) x 180 min, 3 stars (weight 1) x 60 min and the unrated project c as 3 stars (weight 1) x 600 min.
     expect(m.weightedRating).toBeCloseTo((5 * 2 * 180 + 3 * 1 * 60 + 3 * 1 * 600) / (2 * 180 + 60 + 600));
-    expect(m.simpleRating).toBe(4);
   });
 
   it("leaves Cancelled and Not started projects out of the review score", () => {

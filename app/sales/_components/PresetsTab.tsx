@@ -57,6 +57,10 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
   const refunds = rows.find((r) => r.preset === REFUND) ?? null;
   const total = theme.netSales;
   const stuck = data.unallocatedStores.filter((x) => x.themeId === themeId);
+  // Every row together must equal the theme's total (presets + Dropped + Password protected + Refunds + Unallocated).
+  const rowSales = rows.reduce((n, r) => n + r.netSales, 0);
+  const rowGross = Math.round(rows.reduce((n, r) => n + r.gross, 0) * 100) / 100;
+  const matches = rowSales === total && Math.abs(rowGross - theme.gross) < 0.01;
   const months = data.presetMonths
     .filter((r) => r.key.startsWith(`${themeId}|`))
     .map((r) => {
@@ -171,6 +175,27 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
               {refunds && <RefundLine r={refunds} total={total} />}
               <UnallocatedLine r={unallocated} total={total} stores={stuck} />
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-border-strong bg-surface-muted font-semibold">
+                <th scope="row" className="px-3 py-2 text-left">
+                  Total
+                </th>
+                <td className="px-3 py-2 text-xs font-normal">
+                  {matches ? (
+                    <span className="text-status-pass-text">Rows add up to the {theme.themeName} total</span>
+                  ) : (
+                    <span className="text-status-fail-text">
+                      Rows add up to {formatCount(rowSales)} sales and {formatMoney(rowGross)}, but the {theme.themeName} total is {formatCount(total)} and{" "}
+                      {formatMoney(theme.gross)}
+                    </span>
+                  )}
+                </td>
+                <td className="px-3 py-2" />
+                <td className="px-3 py-2 text-right tabular-nums">{formatCount(rowSales)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{shareOf(rowSales, total)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatMoney(rowGross)}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}

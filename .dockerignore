@@ -5,7 +5,6 @@ node_modules
 .env.local
 .env*.local
 .scratch
-graphify-out
 npm-debug.log*
 
 # Root-level report/screenshot artifacts (not app assets — those live

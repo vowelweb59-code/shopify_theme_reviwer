@@ -90,7 +90,6 @@ export interface MemberPerformance {
   scoredProjects: number;
   /** The member's score (see score.ts): every project counts, unrated ones as 3 stars, 5 / 1 / 2 stars weigh more; null with no hours. */
   weightedRating: number | null;
-  simpleRating: number | null;
   weekMinutes: number;
   /** This member's weekly availability (the full week unless they work part-time). */
   capacityMinutes: number;
@@ -146,7 +145,6 @@ export function computePerformance(input: PerfInput): MemberPerformance[] {
         ratedProjects: 0,
         scoredProjects: 0,
         weightedRating: null,
-        simpleRating: null,
         weekMinutes: 0,
         capacityMinutes: capacity,
         allocatedMinutes: 0,
@@ -204,7 +202,6 @@ export function computePerformance(input: PerfInput): MemberPerformance[] {
     m.ratedProjects = rated.length;
     m.scoredProjects = scored.length;
     m.weightedRating = memberRating(scored);
-    m.simpleRating = rated.length ? rated.reduce((n, x) => n + x.rating!, 0) / rated.length : null;
     // Allocation: the member's usual week on every running project, i.e. what they reported on it in the last 28 days / 4.
     for (const x of m.projects) {
       const p = byId.get(x.projectId)!;
