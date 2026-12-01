@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
-import { auditAllProgress, isAutoAuditRunning, startAuditAllNow } from "@/lib/themes/autoAudit";
+import { auditAllProgress, startAuditAllNow } from "@/lib/themes/autoAudit";
+import { gitAuditStatus } from "@/lib/themes/gitAuditStatus";
 
-/** Whether a Git audit is running, and the progress of the "audit all" batch when this server process started it. */
+/**
+ * Whether a Git audit is running, the progress of the "audit all" batch when this server process started it (`progress`, with the
+ * names of themes that failed), and the live percentage of every theme being audited (`themes`, by id) for the Themes table.
+ */
 export async function GET() {
-  return NextResponse.json({ running: await isAutoAuditRunning(), progress: auditAllProgress() });
+  const status = await gitAuditStatus();
+  return NextResponse.json({ running: status.running, progress: auditAllProgress(), themes: status.themes });
 }
 
 /**

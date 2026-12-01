@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Palette } from "lucide-react";
 import { PageContainer } from "@/app/_components/shell/PageContainer";
@@ -33,6 +33,13 @@ type ThemeRow = {
 };
 
 type PrioritizedThemeRow = ThemeRow & { priority: UpdatePriorityResult };
+
+/** What `GET /api/themes/audit-all-from-git` returns: whether a Git audit runs, the batch numbers, and each audited theme's percentage (by id). */
+type GitAuditState = {
+  running: boolean;
+  progress: { total: number; done: number; current: string | null; failed: { name: string; error: string }[] } | null;
+  themes: Record<string, { percent: number; label: string }>;
+};
 
 function healthPercent(totals: CheckTotals | null): number | null {
   if (!totals || totals.total === 0) return null;
@@ -101,6 +108,8 @@ export default function ThemesPage() {
   const [checkingAll, setCheckingAll] = useState(false);
   const [checkAllProgress, setCheckAllProgress] = useState<{ done: number; total: number } | null>(null);
   const [auditAll, setAuditAll] = useState<{ message: string; error: boolean } | null>(null);
+  const [gitAudit, setGitAudit] = useState<GitAuditState | null>(null);
+  const wasRunningRef = useRef(false);
 
   function load() {
     fetch("/api/themes?unreleased=1")
@@ -151,7 +160,8 @@ export default function ThemesPage() {
     load();
   }
 
-  // Pulls every live theme's repository and audits it, one theme at a time on the server (minutes each); this page polls the progress.
+  // Pulls every live theme's repository and audits it, one theme at a time on the server (minutes each). The server only starts it;
+  // the status poll below (which also picks up an audit started earlier, or by the 48-hour timer, after a reload) shows the progress.
   async function handleAuditAll() {
     setAuditAll({ message: "Starting…", error: false });
     try {
@@ -161,29 +171,68 @@ export default function ThemesPage() {
         setAuditAll({ message: data.error ?? "Could not start the audits.", error: true });
         return;
       }
-      for (let i = 0; i < 1000; i++) {
-        await new Promise((r) => setTimeout(r, 10_000));
-        const state = await fetch("/api/themes/audit-all-from-git")
-          .then((r) => r.json())
-          .catch(() => null);
-        if (!state) continue;
-        const p = state.progress as { total: number; done: number; current: string | null; failed: { name: string; error: string }[] } | null;
-        if (state.running === false) {
-          const failed = p?.failed ?? [];
-          setAuditAll({
-            message: `Finished${p ? ` ${p.done}/${p.total}` : ""}.${failed.length ? ` Problems: ${failed.map((f) => `${f.name} (${f.error})`).join("; ")}` : " No errors."}`,
-            error: failed.length > 0,
-          });
-          load();
-          return;
-        }
-        if (p) setAuditAll({ message: `Auditing ${p.done + 1}/${p.total}${p.current ? `: ${p.current}` : ""}…`, error: false });
-      }
-      setAuditAll({ message: "Still running after a long time; reload later to see the results.", error: false });
+      setGitAudit({ running: true, themes: {}, progress: null });
     } catch {
       setAuditAll({ message: "Lost connection to the server. The audits may still be running.", error: true });
     }
   }
+
+  // Polls while a Git audit runs (and once on load, to notice one already running): drives the bars in the table and the banner.
+  const gitRunning = gitAudit?.running ?? null;
+  useEffect(() => {
+    let stopped = false;
+    async function poll() {
+      const state = (await fetch("/api/themes/audit-all-from-git")
+        .then((r) => r.json())
+        .catch(() => null)) as GitAuditState | null;
+      if (stopped || !state) return;
+      const wasRunning = wasRunningRef.current;
+      wasRunningRef.current = state.running;
+      setGitAudit(state);
+      if (state.running && state.progress) {
+        const p = state.progress;
+        setAuditAll({ message: `Auditing ${Math.min(p.done + 1, p.total)}/${p.total}${p.current ? `: ${p.current}` : ""}…`, error: false });
+      } else if (state.running) {
+        setAuditAll((cur) => cur ?? { message: "A Git audit is running…", error: false });
+      } else if (wasRunning) {
+        const p = state.progress;
+        const failed = p?.failed ?? [];
+        setAuditAll({
+          message: `Finished${p ? ` ${p.done}/${p.total}` : ""}.${failed.length ? ` Problems: ${failed.map((f) => `${f.name} (${f.error})`).join("; ")}` : " No errors."}`,
+          error: failed.length > 0,
+        });
+        load();
+      }
+    }
+    void poll();
+    const timer = setInterval(() => void poll(), gitRunning ? 4000 : 20000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [gitRunning]);
+
+  // While a Git audit runs, a column shows each theme's audit: a bar with its percentage for the theme being audited now, "Waiting"
+  // for the others.
+  const auditColumn: TableColumn<PrioritizedThemeRow> = {
+    key: "audit",
+    header: "Git audit",
+    render: (r) => {
+      const s = gitAudit?.themes[r.theme._id];
+      if (!s) return <span className="text-xs text-zinc-400">Waiting</span>;
+      return (
+        <div className="flex min-w-[140px] flex-col gap-1" title={s.label}>
+          <div className="flex items-center justify-between text-xs">
+            <span className="truncate text-zinc-500">{s.label}</span>
+            <span className="ml-2 font-semibold tabular-nums text-primary">{s.percent}%</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
+            <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${s.percent}%` }} />
+          </div>
+        </div>
+      );
+    },
+  };
 
   const columns: TableColumn<PrioritizedThemeRow>[] = [
     {
@@ -196,6 +245,7 @@ export default function ThemesPage() {
       ),
       sortValue: (r) => r.theme.name,
     },
+    ...(gitAudit?.running ? [auditColumn] : []),
     {
       key: "version",
       header: "Current Version",
@@ -358,7 +408,12 @@ export default function ThemesPage() {
               haven&apos;t had a Theme Store release in over {STALE_THRESHOLD_DAYS} days.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="secondary" size="sm" onClick={handleAuditAll} loading={Boolean(auditAll && /^(Starting|Auditing)/.test(auditAll.message))}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleAuditAll}
+                loading={Boolean(gitAudit?.running || (auditAll && /^(Starting|Auditing)/.test(auditAll.message)))}
+              >
                 Pull from Git and audit all
               </Button>
               <Button variant="secondary" size="sm" onClick={handleCheckAllThemeStores} loading={checkingAll}>
