@@ -1,4 +1,3 @@
-import "server-only";
 import { ThemeVersion } from "@/models/theme-version";
 import { ThemeZip } from "@/models/theme-zip";
 import { pickLatestVersion } from "./compareVersions";
