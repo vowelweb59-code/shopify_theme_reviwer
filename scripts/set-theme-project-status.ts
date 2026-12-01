@@ -6,10 +6,10 @@
  *   npx tsx --env-file=.env.production.local scripts/set-theme-project-status.ts "Kombat" --to rejected           # dry run
  *   npx tsx --env-file=.env.production.local scripts/set-theme-project-status.ts "Kombat" --to rejected --apply   # writes
  * Options: --type <theme_development|preset_development|theme_update> (default theme_development), --rejected-on YYYY-MM-DD (the
- * "Rejected on" date of the current round; Kombat: 2026-11-13, owner).
+ * "Rejected on" date of the current round; Kombat: 2026-11-13, owner), --rejection-type internal|shopify (Kombat: shopify, owner).
  */
 import { connectToDatabase } from "../lib/db/connect";
-import { PROJECT_STATUSES } from "../lib/projects/constants";
+import { PROJECT_STATUSES, REJECTION_TYPES } from "../lib/projects/constants";
 import { AdminAudit } from "../models/admin-audit";
 import { Project } from "../models/project";
 
@@ -46,6 +46,11 @@ async function main() {
   const set: Record<string, unknown> = {};
   if (p.status !== to) set.status = to;
   if (rejectedOn) set.rejectedOn = new Date(`${rejectedOn}T00:00:00Z`);
+  const rejectionType = flag("rejection-type");
+  if (rejectionType) {
+    if (!(REJECTION_TYPES as readonly string[]).includes(rejectionType)) throw new Error(`--rejection-type must be one of: ${REJECTION_TYPES.join(", ")}`);
+    set.rejectionType = rejectionType;
+  }
   if (!Object.keys(set).length) return console.log(`"${p.name}" is already ${to}.`);
   console.log(
     `"${p.name}" (portal ${p.portal ?? "none"}): ${apply ? "setting" : "would set"} ${to} (was ${p.status ?? "none"})${rejectedOn ? `, rejected on ${rejectedOn}` : ""}.`
