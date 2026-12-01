@@ -6,7 +6,7 @@ import { AnalyticsAggregate } from "@/models/analytics-aggregate";
 import { AnalyticsTheme } from "@/models/analytics-theme";
 import { SaleRecord } from "@/models/sale-record";
 import { SalesStore } from "@/models/sales-store";
-import { allocatePreset, unallocatedStores, type UnallocatedStore } from "./allocate";
+import { REFUND, allocatePreset, unallocatedStores, type UnallocatedStore } from "./allocate";
 import { Theme } from "@/models/theme";
 import { buildSummary, type GaMonth, type SaleInput, type SalesSummary } from "./aggregate";
 import { listPresetCategories } from "./categories";
@@ -134,7 +134,8 @@ export async function getSalesSummary(
       share: s.share,
       country: s.country,
       shopDomain: s.shopDomain,
-      preset,
+      // The Presets tab counts every refund in its own row; categories still use the preset the refunded sale belonged to.
+      preset: s.chargeType === "refund" ? REFUND : preset,
       category:
         categoryFor.get(`${themeId}|${preset.toLowerCase()}`) ??
         categoryByName.get(preset.toLowerCase()) ??

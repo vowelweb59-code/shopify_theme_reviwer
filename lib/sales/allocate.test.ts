@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DROPPED, UNKNOWN, allocatePreset } from "./allocate";
+import { DROPPED, PASSWORD, UNKNOWN, allocatePreset } from "./allocate";
 
 const OURS = ["Adorn", "Dynamic", "Soft", "Zeal"];
 
@@ -18,9 +18,12 @@ describe("allocatePreset", () => {
     expect(allocatePreset({ status: "dropped", liveSchemaName: "Horizon", liveThemeName: "Horizon" }, "Dynamic", OURS)).toBe(DROPPED);
     expect(allocatePreset({ status: "dropped" }, "Dynamic", OURS)).toBe(DROPPED);
   });
-  it("leaves a closed, password-protected or unreadable store unallocated", () => {
+  it("classifies a store behind a password page as Password protected", () => {
+    expect(allocatePreset({ status: "password" }, "Dynamic", OURS)).toBe(PASSWORD);
+    expect(allocatePreset({ status: "password", detectedPreset: "Ace" }, "Dynamic", OURS)).toBe("Ace");
+  });
+  it("leaves a closed or unreadable store unallocated", () => {
     expect(allocatePreset({ status: "unavailable" }, "Dynamic", OURS)).toBe(UNKNOWN);
-    expect(allocatePreset({ status: "password" }, "Dynamic", OURS)).toBe(UNKNOWN);
     expect(allocatePreset({ status: "error" }, "Dynamic", OURS)).toBe(UNKNOWN);
     expect(allocatePreset(undefined, "Dynamic", OURS)).toBe(UNKNOWN);
   });

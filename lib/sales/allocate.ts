@@ -3,9 +3,14 @@
 //  1. A store whose preset, or live theme, is one of OUR OTHER themes is counted under THIS theme's main preset (the sale belongs to the
 //     sheet it came from; the later purchase has its own sale in the other theme's sheet).
 //  2. A sale with no preset whose store now runs a theme that is not ours (it switched away) is counted as "Dropped".
-//  3. Anything else without a preset (closed store, password page, could not be read) stays "Unknown", shown as Unallocated.
+//  3. A sale with no preset whose store sits behind a Shopify password page (its storefront cannot be read) is **Password protected**
+//     (owner 2026-12-01: a classification of its own, like Dropped).
+//  4. Anything else without a preset (closed store, password page, could not be read) stays "Unknown", shown as Unallocated.
 
 export const DROPPED = "Dropped";
+export const PASSWORD = "Password protected";
+/** Refunds are never counted inside a preset: every refund of a theme is its own "Refund" row (owner 2026-12-01). */
+export const REFUND = "Refund";
 export const UNKNOWN = "Unknown";
 
 export type StoreForAllocation = {
@@ -34,6 +39,7 @@ export function allocatePreset(store: StoreForAllocation | undefined, themeName:
   if (store.status === "dropped") {
     return otherOurs(store.liveSchemaName) || otherOurs(store.liveThemeName) ? themeName : DROPPED;
   }
+  if (store.status === "password") return PASSWORD;
   return UNKNOWN;
 }
 
