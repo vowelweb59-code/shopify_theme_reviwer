@@ -12,6 +12,7 @@ export function MetaLine({ meta }: { meta: MetricsMeta }) {
       <span className="font-medium text-zinc-700 dark:text-zinc-300">{meta.theme?.name ?? "All Themes"}</span>
       {" · "}
       {meta.range.label}: {formatRange(meta.range.current)}
+      {meta.range.timeZone && <> ({meta.range.timeZone.replace(/_/g, " ").split("/").pop()} time)</>}
       {meta.range.previous && <> · vs {formatRange(meta.range.previous)}</>}
       {filters.length > 0 && <> · {filters.map(([p, v]) => `${FILTER_LABELS[p]} = ${v}`).join(", ")}</>}
       {one && (
