@@ -3,7 +3,12 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { fetchPublicText } from "@/lib/net/fetchPublic";
 import { Theme } from "@/models/theme";
 import { SaleRecord } from "@/models/sale-record";
+import { ReviewLinkDoc, ReviewRequestDoc } from "@/models/review-tracking";
 import { matchReviews, parseReviewsPage, type Customer, type StoreReview } from "./themeReviews";
+import { reviewStats, stageOf, type ReviewRequest } from "./reviewTracker";
+
+/** Identifies one Theme Store review: the reviewing store and the day (the page gives no review id). */
+export const reviewKey = (r: Pick<StoreReview, "store" | "date">) => `${r.store}|${r.date ?? ""}`;
 
 const MAX_PAGES = 60; // 10 reviews a page
 const REVIEWS_TTL_MS = 12 * 60 * 60 * 1000; // reviews are read live from the Theme Store, kept for 12 hours
@@ -73,6 +78,33 @@ export async function themeReviewRows(themeId: string) {
     }
   } else reviewError = "This theme has no Theme Store listing saved, so its reviews cannot be read.";
   const { rows, unmatched } = matchReviews([...byStore.values()], reviews);
-  rows.sort((a, b) => b.firstBought.localeCompare(a.firstBought));
-  return { theme: { id: themeId, name: theme.name }, rows, unmatched, totalReviews: reviews.length, reviewError };
+
+  // Reviews the name match could not place, tied to a customer by hand (the "Link to a customer" action).
+  const links = await ReviewLinkDoc.find({ themeId }).lean<Array<{ reviewKey: string; shopDomain: string }>>();
+  const byDomain = new Map(rows.map((r) => [r.shopDomain, r]));
+  const linked = new Set<string>();
+  for (const l of links) {
+    const row = byDomain.get(l.shopDomain);
+    const review = unmatched.find((u) => reviewKey(u) === l.reviewKey);
+    if (row && review && !row.review) {
+      row.review = { store: review.store, date: review.date, text: review.text };
+      linked.add(l.reviewKey);
+    }
+  }
+  const stillUnmatched = unmatched.filter((u) => !linked.has(reviewKey(u))).map((u) => ({ ...u, key: reviewKey(u) }));
+
+  // Review requests the team has sent, and where each customer stands.
+  const now = new Date();
+  const requestDocs = await ReviewRequestDoc.find({ themeId }).lean<Array<{ shopDomain: string; status: "asked" | "declined"; askedAt?: Date | null }>>();
+  const requests: ReviewRequest[] = requestDocs.map((r) => ({
+    shopDomain: r.shopDomain,
+    status: r.status,
+    askedAt: r.askedAt ? r.askedAt.toISOString() : null,
+  }));
+  const requestOf = new Map(requests.map((r) => [r.shopDomain, r]));
+  const rowsOut = rows.map((r) => ({ ...r, stage: stageOf(r, requestOf.get(r.shopDomain), now), askedAt: requestOf.get(r.shopDomain)?.askedAt ?? null }));
+  rowsOut.sort((a, b) => b.firstBought.localeCompare(a.firstBought));
+  const stats = reviewStats(rows, stillUnmatched, requests, now);
+  const url = theme.themeStoreSlug ? `https://themes.shopify.com/themes/${theme.themeStoreSlug}` : null;
+  return { theme: { id: themeId, name: theme.name, url }, rows: rowsOut, unmatched: stillUnmatched, stats, totalReviews: reviews.length, reviewError };
 }
