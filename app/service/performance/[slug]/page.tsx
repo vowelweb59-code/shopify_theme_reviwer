@@ -60,7 +60,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
           value={stars(m.weightedRating)}
           note={
             m.scoredProjects
-              ? `${m.ratedProjects} of ${m.scoredProjects} projects reviewed · no review counts as 3.5★, 5★ and 1–2★ weigh more; cancelled and not started projects are left out`
+              ? `${m.ratedProjects} of ${m.scoredProjects} projects reviewed · no review counts as 3★, each project weighs by the hours worked on it, 5★ and 1–2★ weigh more; cancelled and not started projects are left out`
               : "no projects yet"
           }
         />

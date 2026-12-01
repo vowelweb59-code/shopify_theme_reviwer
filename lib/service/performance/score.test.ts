@@ -17,8 +17,8 @@ describe("ratingWeight", () => {
 });
 
 describe("memberRating", () => {
-  it("counts an unrated project as 3.5 stars", () => {
-    expect(memberRating([{ rating: null, minutes: 600 }])).toBe(3.5);
+  it("counts an unrated project as 3 stars", () => {
+    expect(memberRating([{ rating: null, minutes: 600 }])).toBe(3);
   });
   it("pulls a member with 5-star work above the plain mean", () => {
     // 5 stars (weight 2) and 4 stars (weight 1), equal hours: (5*2 + 4*1) / 3 = 4.667, plain mean 4.5.

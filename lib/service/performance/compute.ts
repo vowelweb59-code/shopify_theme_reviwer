@@ -88,7 +88,7 @@ export interface MemberPerformance {
   ratedProjects: number;
   /** Projects that count toward the score (Cancelled and Not started ones do not). */
   scoredProjects: number;
-  /** The member's score (see score.ts): every project counts, unrated ones as 3.5 stars, 5 / 1 / 2 stars weigh more; null with no hours. */
+  /** The member's score (see score.ts): every project counts, unrated ones as 3 stars, 5 / 1 / 2 stars weigh more; null with no hours. */
   weightedRating: number | null;
   simpleRating: number | null;
   weekMinutes: number;
