@@ -13,6 +13,8 @@ export const SERVICE_CHAT_SCOPES = [
   "https://www.googleapis.com/auth/chat.memberships.readonly",
   // Lists the spaces the account is in, to find each active project's space by name (owner, 2026-11-26; needs a reconnect once).
   "https://www.googleapis.com/auth/chat.spaces.readonly",
+  // Reads each theme's sales Google Sheet (owner, 2026-12-01; needs a reconnect once). Not required to connect Chat.
+  "https://www.googleapis.com/auth/spreadsheets.readonly",
 ];
 export const SERVICE_CHAT_CALLBACK_PATH = "/api/service/chat/google/callback";
 /** TIMER STATUS; override with SERVICE_CHAT_SPACE. */

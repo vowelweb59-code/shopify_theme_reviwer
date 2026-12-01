@@ -4,6 +4,7 @@ import { CheckCircle2, ClipboardPaste, MinusCircle, Upload } from "lucide-react"
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/app/_components/ui/Button";
 import { useApi } from "@/app/analytics/_components/useApi";
+import { GoogleSheetsPanel } from "./GoogleSheetsPanel";
 import { SectionTitle } from "./shared";
 
 type TabResult = {
@@ -114,7 +115,8 @@ export function ImportTab({ onImported }: { onImported: () => void }) {
   }
 
   return (
-    <section className="flex max-w-2xl flex-col gap-5">
+    <section className="flex max-w-3xl flex-col gap-5">
+      <GoogleSheetsPanel onImported={onImported} />
       <SectionTitle
         title="Import sales"
         description="Upload your sales workbook as .xlsx (in Google Sheets: File → Download → Microsoft Excel). Each tab is imported for the theme it's named after, e.g. a tab called “Adorn” goes to Adorn. Rows already imported are skipped, so re-upload the updated workbook anytime."

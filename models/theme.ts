@@ -129,6 +129,11 @@ const themeSchema = new Schema(
     gitRepoUrl: { type: String, default: null },
     gitBranch: { type: String, default: null },
     gitLastCommit: { type: String, default: null },
+    // The theme's sales Google Sheet (lib/sales/googleSheet.ts): its address, and how the last read went.
+    salesSheetUrl: { type: String, default: null },
+    salesSheetSyncAt: { type: Date, default: null },
+    salesSheetResult: { type: String, default: null },
+    salesSheetOk: { type: Boolean, default: null },
     // Last automatic audit attempt (lib/themes/autoAudit.ts) and why it didn't produce a result, if it didn't.
     autoAuditAt: { type: Date, default: null },
     autoAuditError: { type: String, default: null },
