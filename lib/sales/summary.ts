@@ -6,6 +6,7 @@ import { AnalyticsAggregate } from "@/models/analytics-aggregate";
 import { AnalyticsTheme } from "@/models/analytics-theme";
 import { SaleRecord } from "@/models/sale-record";
 import { SalesStore } from "@/models/sales-store";
+import { allocatePreset } from "./allocate";
 import { Theme } from "@/models/theme";
 import { buildSummary, type GaMonth, type SaleInput, type SalesSummary } from "./aggregate";
 import { listPresetCategories } from "./categories";
@@ -86,7 +87,7 @@ export async function getSalesSummary(query: SummaryQuery): Promise<SalesSummary
 
   const themeIdsWithSales = (await SaleRecord.distinct("themeId")).map(String);
   const scopeIds = query.themeId ? [query.themeId] : themeIdsWithSales;
-  const [themes, sales, stores, categories] = await Promise.all([
+  const [themes, sales, stores, categories, allThemes] = await Promise.all([
     Theme.find({ _id: { $in: themeIdsWithSales } })
       .select("name")
       .sort({ name: 1 })
@@ -95,13 +96,25 @@ export async function getSalesSummary(query: SummaryQuery): Promise<SalesSummary
       .select("themeId month chargeType amount share country shopDomain")
       .lean<{ themeId: unknown; month: string; chargeType: string; amount: number; share: number; country: string; shopDomain: string }[]>(),
     SalesStore.find({ themeId: { $in: scopeIds } })
-      .select("themeId shopDomain status detectedPreset manualPreset")
-      .lean<{ themeId: unknown; shopDomain: string; status: string; detectedPreset: string | null; manualPreset: string | null }[]>(),
+      .select("themeId shopDomain status detectedPreset manualPreset liveThemeName liveSchemaName")
+      .lean<
+        {
+          themeId: unknown;
+          shopDomain: string;
+          status: string;
+          detectedPreset: string | null;
+          manualPreset: string | null;
+          liveThemeName: string | null;
+          liveSchemaName: string | null;
+        }[]
+      >(),
     listPresetCategories(),
+    Theme.find({}).select("name").lean<{ name: string }[]>(),
   ]);
 
   const statusFor = new Map(stores.map((s) => [`${s.themeId}|${s.shopDomain}`, s.status]));
-  const presetFor = new Map(stores.map((s) => [`${s.themeId}|${s.shopDomain}`, s.manualPreset ?? s.detectedPreset ?? "Unknown"]));
+  const storeFor = new Map(stores.map((s) => [`${s.themeId}|${s.shopDomain}`, s]));
+  const ourThemeNames = allThemes.map((t) => t.name);
   const categoryFor = new Map(categories.map((c) => [`${c.themeId}|${c.presetName.toLowerCase()}`, c.category]));
   // A store can be set by hand to another theme's preset; match it by name then.
   const categoryByName = new Map<string, string>();
@@ -110,7 +123,7 @@ export async function getSalesSummary(query: SummaryQuery): Promise<SalesSummary
   const themeNameById = new Map(themes.map((t) => [String(t._id), t.name]));
   const inputs: SaleInput[] = sales.map((s) => {
     const themeId = String(s.themeId);
-    const preset = presetFor.get(`${themeId}|${s.shopDomain}`) ?? "Unknown";
+    const preset = allocatePreset(storeFor.get(`${themeId}|${s.shopDomain}`), themeNameById.get(themeId) ?? "", ourThemeNames);
     return {
       themeId,
       month: s.month,

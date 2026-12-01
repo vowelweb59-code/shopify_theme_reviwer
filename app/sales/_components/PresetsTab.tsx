@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
+import { DROPPED, UNKNOWN } from "@/lib/sales/allocate";
 import { industryLabel } from "@/lib/themes/industries";
+import { PresetBars, PresetDonut, PresetMonthly, type ChartItem, type Metric } from "./PresetCharts";
 import { MonthMatrix, SalesCell, SectionTitle, formatCount, formatMoney, shareOf, type SalesSummary } from "./shared";
 
 type PresetRow = SalesSummary["presets"][number];
 
-const UNALLOCATED = "Unknown"; // the preset name the data uses when a store's preset could not be determined
+const UNALLOCATED = UNKNOWN; // the preset name the data uses when a store's preset could not be determined
 const TH = "px-3 py-2 font-medium";
 
 /**
@@ -20,7 +23,7 @@ export function PresetsTab({ data }: { data: SalesSummary; multiTheme: boolean }
     <div className="flex flex-col gap-6">
       <SectionTitle
         title="Sales by preset"
-        description={`One table per theme. The last row of each table, "Unallocated sales", is what could not be given to a preset: the store is closed, switched to another theme, or its preset could not be read from its live storefront (see the Stores tab).`}
+        description={`One table per theme. "Dropped" is sales whose store now runs a theme that is not ours. The last row, "Unallocated sales", is what could not be given to a preset: the store is closed, behind a password, or its preset could not be read from its live storefront (see the Stores tab). A store that has since bought another of our themes stays counted under this theme's main preset.`}
       />
       {themes.length === 0 && <p className="text-sm text-zinc-500">No sales imported yet.</p>}
       {themes.map((themeId) => (
@@ -30,19 +33,39 @@ export function PresetsTab({ data }: { data: SalesSummary; multiTheme: boolean }
   );
 }
 
+type View = "table" | "bars" | "donut" | "monthly";
+const VIEWS: { id: View; label: string }[] = [
+  { id: "table", label: "Table" },
+  { id: "bars", label: "Bars" },
+  { id: "donut", label: "Share" },
+  { id: "monthly", label: "Monthly" },
+];
+
+/** Month table order: presets first, then Dropped, then Unallocated sales last. */
+const rank = (label: string) => (label === "Unallocated sales" ? 2 : label.startsWith("Dropped") ? 1 : 0);
+
 function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }) {
   const theme = data.themes.find((t) => t.themeId === themeId)!;
   const rows = data.presets.filter((p) => p.themeId === themeId);
-  const presets = rows.filter((r) => r.preset !== UNALLOCATED).sort((a, b) => b.gross - a.gross || b.netSales - a.netSales);
+  const presets = rows.filter((r) => r.preset !== UNALLOCATED && r.preset !== DROPPED).sort((a, b) => b.gross - a.gross || b.netSales - a.netSales);
   const unallocated = rows.find((r) => r.preset === UNALLOCATED) ?? null;
+  const dropped = rows.find((r) => r.preset === DROPPED) ?? null;
   const total = theme.netSales;
   const months = data.presetMonths
     .filter((r) => r.key.startsWith(`${themeId}|`))
     .map((r) => {
       const preset = r.key.slice(themeId.length + 1);
-      return { ...r, label: preset === UNALLOCATED ? "Unallocated sales" : preset };
+      return { ...r, label: preset === UNALLOCATED ? "Unallocated sales" : preset === DROPPED ? "Dropped (now on another theme)" : preset };
     })
-    .sort((a, b) => Number(a.label === "Unallocated sales") - Number(b.label === "Unallocated sales") || b.total.netSales - a.total.netSales);
+    .sort((a, b) => rank(a.label) - rank(b.label) || b.total.netSales - a.total.netSales);
+
+  const [view, setView] = useState<View>("table");
+  const [metric, setMetric] = useState<Metric>("sales");
+  const items: ChartItem[] = [
+    ...presets.map((r) => ({ label: r.preset, sales: r.netSales, revenue: r.gross, kind: "preset" as const })),
+    ...(dropped ? [{ label: "Dropped (now on another theme)", sales: dropped.netSales, revenue: dropped.gross, kind: "dropped" as const }] : []),
+    ...(unallocated ? [{ label: "Unallocated sales", sales: unallocated.netSales, revenue: unallocated.gross, kind: "unallocated" as const }] : []),
+  ];
 
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
@@ -55,51 +78,89 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
           {unallocated && <> · {shareOf(unallocated.netSales, total)} unallocated</>}
         </p>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-border-subtle">
-        <table className="min-w-full border-collapse text-sm">
-          <thead className="bg-surface-muted text-xs uppercase tracking-wide text-zinc-500">
-            <tr>
-              <th scope="col" className={`${TH} text-left`}>
-                Preset
-              </th>
-              <th scope="col" className={`${TH} text-left`}>
-                Category
-              </th>
-              <th scope="col" className={`${TH} text-right`}>
-                Stores
-              </th>
-              <th scope="col" className={`${TH} text-right`}>
-                Sales
-              </th>
-              <th scope="col" className={`${TH} text-right`}>
-                Share of {theme.themeName}
-              </th>
-              <th scope="col" className={`${TH} text-right`}>
-                Revenue
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {presets.map((r) => (
-              <PresetLine key={r.preset} r={r} total={total} />
-            ))}
-            {presets.length === 0 && (
-              <tr className="border-t border-border-subtle">
-                <td colSpan={6} className="px-3 py-2 text-zinc-500">
-                  No preset has been identified for this theme&apos;s sales yet.
-                </td>
-              </tr>
-            )}
-            <UnallocatedLine r={unallocated} total={total} />
-          </tbody>
-        </table>
-      </div>
-      <details className="group">
-        <summary className="cursor-pointer text-sm text-primary hover:underline">Month by month</summary>
-        <div className="mt-2">
-          <MonthMatrix rows={months} months={data.months} rowHeader="Preset" emptyMessage="No sales in these months." />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label={`${theme.themeName} view`} className="inline-flex overflow-hidden rounded-full border border-border-subtle text-xs">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={view === v.id}
+              onClick={() => setView(v.id)}
+              className={`px-3 py-1 ${view === v.id ? "bg-primary-tint font-medium text-primary-tint-text" : "text-zinc-600 hover:bg-surface-muted dark:text-zinc-400"}`}
+            >
+              {v.label}
+            </button>
+          ))}
         </div>
-      </details>
+        {view !== "table" && (
+          <div role="group" aria-label="Measure" className="inline-flex overflow-hidden rounded-full border border-border-subtle text-xs">
+            {(["sales", "revenue"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={metric === m}
+                onClick={() => setMetric(m)}
+                className={`px-3 py-1 ${metric === m ? "bg-primary-tint font-medium text-primary-tint-text" : "text-zinc-600 hover:bg-surface-muted dark:text-zinc-400"}`}
+              >
+                {m === "sales" ? "Sales" : "Revenue"}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {view === "bars" && <PresetBars items={items} metric={metric} />}
+      {view === "donut" && <PresetDonut items={items} metric={metric} />}
+      {view === "monthly" && <PresetMonthly items={items} rows={months} months={data.months} metric={metric} />}
+      {view === "table" && (
+        <div className="overflow-x-auto rounded-lg border border-border-subtle">
+          <table className="min-w-full border-collapse text-sm">
+            <thead className="bg-surface-muted text-xs uppercase tracking-wide text-zinc-500">
+              <tr>
+                <th scope="col" className={`${TH} text-left`}>
+                  Preset
+                </th>
+                <th scope="col" className={`${TH} text-left`}>
+                  Category
+                </th>
+                <th scope="col" className={`${TH} text-right`}>
+                  Stores
+                </th>
+                <th scope="col" className={`${TH} text-right`}>
+                  Sales
+                </th>
+                <th scope="col" className={`${TH} text-right`}>
+                  Share of {theme.themeName}
+                </th>
+                <th scope="col" className={`${TH} text-right`}>
+                  Revenue
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {presets.map((r) => (
+                <PresetLine key={r.preset} r={r} total={total} />
+              ))}
+              {presets.length === 0 && (
+                <tr className="border-t border-border-subtle">
+                  <td colSpan={6} className="px-3 py-2 text-zinc-500">
+                    No preset has been identified for this theme&apos;s sales yet.
+                  </td>
+                </tr>
+              )}
+              {dropped && <DroppedLine r={dropped} total={total} />}
+              <UnallocatedLine r={unallocated} total={total} />
+            </tbody>
+          </table>
+        </div>
+      )}
+      {view === "table" && (
+        <details className="group">
+          <summary className="cursor-pointer text-sm text-primary hover:underline">Month by month</summary>
+          <div className="mt-2">
+            <MonthMatrix rows={months} months={data.months} rowHeader="Preset" emptyMessage="No sales in these months." />
+          </div>
+        </details>
+      )}
     </section>
   );
 }
@@ -122,6 +183,24 @@ function PresetLine({ r, total }: { r: PresetRow; total: number }) {
 }
 
 /** The closing row of a theme's table: sales no preset could be found for, with the reasons the sheet and the storefront give. */
+/** Sales whose store switched to a theme that is not ours. */
+function DroppedLine({ r, total }: { r: PresetRow; total: number }) {
+  return (
+    <tr className="border-t border-border-subtle bg-surface-muted/30">
+      <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium italic text-zinc-700 dark:text-zinc-300">
+        Dropped
+      </th>
+      <td className="px-3 py-2 text-xs text-zinc-500">Store now runs a theme that is not ours</td>
+      <td className="px-3 py-2 text-right tabular-nums">{formatCount(r.stores)}</td>
+      <td className="px-3 py-2 text-right">
+        <SalesCell m={r} />
+      </td>
+      <td className="px-3 py-2 text-right tabular-nums">{shareOf(r.netSales, total)}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{formatMoney(r.gross)}</td>
+    </tr>
+  );
+}
+
 function UnallocatedLine({ r, total }: { r: PresetRow | null; total: number }) {
   const reasons = r?.category ? industryLabel(r.category) : "";
   return (
