@@ -60,7 +60,7 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
   const rows = data.presets.filter((p) => p.themeId === themeId);
   const presets = rows
     .filter((r) => r.preset !== UNALLOCATED && r.preset !== DROPPED && r.preset !== PASSWORD && r.preset !== STORE_CLOSED && r.preset !== REFUND)
-    .sort((a, b) => b.gross - a.gross || b.netSales - a.netSales);
+    .sort((a, b) => b.netSales - a.netSales || b.gross - a.gross);
   const unallocated = rows.find((r) => r.preset === UNALLOCATED) ?? null;
   const dropped = rows.find((r) => r.preset === DROPPED) ?? null;
   const password = rows.find((r) => r.preset === PASSWORD) ?? null;

@@ -130,7 +130,7 @@ export function buildSummary(sales: SaleInput[], ga: GaMonth[], themeNames: Map<
       const tryTheme = hasGa.has(themeId) ? gaRows.reduce((n, g) => n + g.tryTheme, 0) : null;
       return { themeId, themeName: themeNames.get(themeId) ?? "Unknown theme", tryTheme, installs, installRate: installRate(installs, m.netSales), ...m };
     })
-    .sort((a, b) => b.gross - a.gross || b.netSales - a.netSales);
+    .sort((a, b) => b.netSales - a.netSales || b.gross - a.gross);
 
   const presetKey = (s: SaleInput) => `${s.themeId}|${s.preset}`;
   const byPreset = groupBy(sales, presetKey);
