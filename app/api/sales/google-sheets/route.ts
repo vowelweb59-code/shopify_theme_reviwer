@@ -18,7 +18,12 @@ type Row = {
 // GET /api/sales/google-sheets — every theme with the address of its sales Google Sheet and how the last read went.
 export async function GET() {
   await connectToDatabase();
-  const themes = await Theme.find({}).select("name salesSheetUrl salesSheetSyncAt salesSheetResult salesSheetOk").sort({ name: 1 }).lean<Row[]>();
+  // Only themes on the Theme Store (the Themes page's list): rejected and under-development themes have no sales to read. A theme that
+  // already has a sheet saved stays listed, so nothing set up is hidden.
+  const themes = await Theme.find({ $or: [{ themeStoreLive: { $ne: false } }, { salesSheetUrl: { $nin: [null, ""] } }] })
+    .select("name salesSheetUrl salesSheetSyncAt salesSheetResult salesSheetOk")
+    .sort({ name: 1 })
+    .lean<Row[]>();
   return NextResponse.json({
     themes: themes.map((t) => ({
       id: String(t._id),
