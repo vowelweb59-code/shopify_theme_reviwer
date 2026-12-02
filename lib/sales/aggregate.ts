@@ -91,6 +91,14 @@ export function installRate(installs: number | null, netSales: number): number |
   return installs != null && netSales > 0 ? Math.round((installs / netSales) * 1000) / 10 : null;
 }
 
+const STATE_CATEGORY = /^(.+) \((?:switched|store closed|password page)\)$/;
+
+/** The per-theme "(switched)", "(store closed)" and "(password page)" categories as one combined category per theme. */
+export function combineStateCategory(category: string): string {
+  const m = STATE_CATEGORY.exec(category);
+  return m ? `${m[1]} (dropped, closed & password protected)` : category;
+}
+
 export function buildSummary(sales: SaleInput[], ga: GaMonth[], themeNames: Map<string, string>, categoryLabel: (slug: string | null) => string): SalesSummary {
   const hasGa = new Set(ga.map((g) => g.themeId));
   const gaByKey = new Map(ga.map((g) => [`${g.themeId}|${g.month}`, g]));
@@ -156,19 +164,17 @@ export function buildSummary(sales: SaleInput[], ga: GaMonth[], themeNames: Map<
     return themeIds.length > 1 ? `${preset} (${themeNames.get(themeId) ?? "?"})` : preset;
   });
 
-  const byCategory = groupBy(sales, (s) => s.category ?? "");
+  // Categories tab only: "Zeal (switched)", "Zeal (store closed)" and "Zeal (password page)" are one row per theme (owner 2026-12-02).
+  const catOf = (s: SaleInput) => combineStateCategory(s.category ?? "");
+  const byCategory = groupBy(sales, catOf);
   const categories = [...byCategory]
     .map(([cat, m]) => ({
       category: cat || null,
-      presets: [...new Set(sales.filter((s) => (s.category ?? "") === cat).map((s) => s.preset))].sort(),
+      presets: [...new Set(sales.filter((s) => catOf(s) === cat).map((s) => s.preset))].sort(),
       ...m,
     }))
     .sort((a, b) => b.netSales - a.netSales);
-  const categoryMonths = matrix(
-    sales,
-    (s) => s.category ?? "",
-    (k) => categoryLabel(k || null)
-  );
+  const categoryMonths = matrix(sales, catOf, (k) => categoryLabel(k || null));
 
   const countries = [...groupBy(sales, (s) => s.country || "—")].map(([country, m]) => ({ country, ...m })).sort((a, b) => b.netSales - a.netSales);
 

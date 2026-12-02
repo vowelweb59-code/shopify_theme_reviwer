@@ -71,3 +71,24 @@ describe("buildSummary", () => {
     expect(s.totals.installs).toBeNull();
   });
 });
+
+describe("state categories", () => {
+  it("combines a theme's switched, closed and password buckets into one category, leaving each preset's own category alone", () => {
+    const s = buildSummary(
+      [
+        sale({ shopDomain: "a", preset: "Dropped", category: "Zeal (switched)" }),
+        sale({ shopDomain: "b", preset: "Store closed", category: "Zeal (store closed)" }),
+        sale({ shopDomain: "c", preset: "Password protected", category: "Zeal (password page)" }),
+        sale({ shopDomain: "d", preset: "Ace", category: "clothing" }),
+      ],
+      [],
+      names,
+      label
+    );
+    const combined = s.categories.find((c) => c.category === "Zeal (dropped, closed & password protected)")!;
+    expect(combined).toMatchObject({ sales: 3, netSales: 3 });
+    expect(combined.presets).toEqual(["Dropped", "Password protected", "Store closed"]);
+    expect(s.categories.some((c) => c.category === "Zeal (switched)")).toBe(false);
+    expect(s.presets.find((p) => p.preset === "Dropped")!.category).toBe("Zeal (switched)");
+  });
+});
