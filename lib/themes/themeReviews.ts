@@ -86,3 +86,81 @@ export function matchReviews(customers: readonly Customer[], reviews: readonly S
   const unmatched = reviews.filter((r) => !used.has(r)).map((r) => ({ ...r, sharedBy: owners.get(normStore(r.store)) ?? 0 }));
   return { rows, unmatched };
 }
+
+export interface MatchSuggestion {
+  shopDomain: string;
+  shopName: string;
+  /** Why this customer is suggested, in words for the team. */
+  reason: string;
+}
+
+const FILLER = new Set(["store", "shop", "the", "llc", "inc", "co", "ltd", "official", "boutique", "online", "my", "and", "of", "company", "corp"]);
+/** A name as words without the filler ("Solitta Jewels Store" -> "solittajewels"), for the looser comparisons. */
+function looseKey(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\.myshopify\.com.*$/, "")
+    .replace(/\.(com|in|co|uk|au|ca|de|nl|fr|store|shop|net|org|io)(\.[a-z]{2})?\/?$/, "")
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t && !FILLER.has(t))
+    .join("");
+}
+
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+const DAY_MS = 86_400_000;
+/** A default store name several customers share is narrowed by date: the buyer must have bought no more than this many days before the review. */
+export const SHARED_NAME_WINDOW_DAYS = 60;
+
+/**
+ * Suggestions for the reviews no exact name matched (owner 2026-12-02: only a paying customer can review). One entry per review, in order, `null`
+ * when nobody fits. Never certain, so the team confirms each. A customer must have bought on or before the review date and is suggested for one
+ * review only. Steps: (1) the same name without filler words ("Solitta Jewels Store" = "solitta jewels"), (2) one name inside the other or a close
+ * spelling (5+ characters, about 85% alike), (3) a name several customers share, narrowed to the one buyer who bought before the review, or
+ * within SHARED_NAME_WINDOW_DAYS of it.
+ */
+export function suggestMatches(
+  customers: readonly Pick<Customer, "shopDomain" | "shopName" | "firstBought">[],
+  unmatched: readonly { store: string; date: string | null; sharedBy?: number }[]
+): (MatchSuggestion | null)[] {
+  const used = new Set<string>();
+  const fits = (c: Pick<Customer, "shopDomain" | "firstBought">, date: string | null) => !used.has(c.shopDomain) && (!date || c.firstBought <= date);
+  const give = (c: Pick<Customer, "shopDomain" | "shopName">, reason: string): MatchSuggestion => {
+    used.add(c.shopDomain);
+    return { shopDomain: c.shopDomain, shopName: c.shopName || c.shopDomain, reason };
+  };
+  return unmatched.map((rev) => {
+    const rk = looseKey(rev.store);
+    if (rk.length >= 3) {
+      const same = customers.filter((c) => fits(c, rev.date) && [looseKey(c.shopName), looseKey(c.shopDomain)].includes(rk));
+      if (same.length === 1) return give(same[0], "same name apart from filler words");
+      if (same.length === 0 && rk.length >= 5) {
+        const close = customers.filter(
+          (c) =>
+            fits(c, rev.date) &&
+            [looseKey(c.shopName), looseKey(c.shopDomain)].some(
+              (k) => k.length >= 5 && (k.includes(rk) || rk.includes(k) || 1 - distance(k, rk) / Math.max(k.length, rk.length) >= 0.85)
+            )
+        );
+        if (close.length === 1) return give(close[0], "one name inside the other, or a close spelling");
+      }
+    }
+    if ((rev.sharedBy ?? 0) > 1 && rev.date) {
+      const k = normStore(rev.store);
+      const sharing = customers.filter((c) => fits(c, rev.date) && [normStore(c.shopName), normStore(c.shopDomain)].includes(k));
+      const near = sharing.filter((c) => (Date.parse(rev.date!) - Date.parse(c.firstBought)) / DAY_MS <= SHARED_NAME_WINDOW_DAYS);
+      if (sharing.length === 1) return give(sharing[0], "the only buyer with this shared name who bought before the review");
+      if (near.length === 1) return give(near[0], `the only buyer with this shared name who bought within ${SHARED_NAME_WINDOW_DAYS} days before the review`);
+    }
+    return null;
+  });
+}

@@ -4,7 +4,8 @@ import { fetchPublicText } from "@/lib/net/fetchPublic";
 import { Theme } from "@/models/theme";
 import { SaleRecord } from "@/models/sale-record";
 import { ReviewLinkDoc, ReviewRequestDoc } from "@/models/review-tracking";
-import { matchReviews, parseReviewsPage, type Customer, type StoreReview } from "./themeReviews";
+import { fixMojibake } from "@/lib/sales/parseSalesFile";
+import { matchReviews, parseReviewsPage, suggestMatches, type Customer, type StoreReview } from "./themeReviews";
 import { reviewStats, stageOf, type ReviewRequest } from "./reviewTracker";
 
 /** Identifies one Theme Store review: the reviewing store and the day (the page gives no review id). */
@@ -61,7 +62,7 @@ export async function themeReviewRows(themeId: string) {
       sales: 0,
       refunds: 0,
     };
-    if (s.shopName) c.shopName = s.shopName;
+    if (s.shopName) c.shopName = fixMojibake(s.shopName); // names stored before the import repaired its text encoding
     if (s.shopEmail) c.shopEmail = s.shopEmail;
     if (s.country) c.country = s.country;
     if (s.chargeType === "refund") c.refunds++;
@@ -91,7 +92,20 @@ export async function themeReviewRows(themeId: string) {
       linked.add(l.reviewKey);
     }
   }
-  const stillUnmatched = unmatched.filter((u) => !linked.has(reviewKey(u))).map((u) => ({ ...u, key: reviewKey(u) }));
+  const open = unmatched.filter((u) => !linked.has(reviewKey(u)));
+  const suggestions = suggestMatches(
+    rows.filter((r) => !r.review),
+    open
+  );
+  // A review dated before the theme's first imported sale cannot belong to a customer we have: the sales sheet is incomplete for that period.
+  const firstImportedSale = rows.reduce((m, r) => (r.firstBought < m ? r.firstBought : m), "9999-99-99");
+  const stillUnmatched = open.map((u, i) => ({
+    ...u,
+    key: reviewKey(u),
+    suggestion: suggestions[i],
+    beforeSales: !!u.date && u.date < firstImportedSale,
+    firstImportedSale: rows.length ? firstImportedSale : null,
+  }));
 
   // Review requests the team has sent, and where each customer stands.
   const now = new Date();

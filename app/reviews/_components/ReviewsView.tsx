@@ -18,7 +18,8 @@ type Row = {
   stage: Stage;
   askedAt: string | null;
 };
-type Unmatched = Review & { key: string };
+type Suggestion = { shopDomain: string; shopName: string; reason: string };
+type Unmatched = Review & { key: string; suggestion: Suggestion | null; beforeSales: boolean; firstImportedSale: string | null };
 type Detail = {
   theme: { id: string; name: string; url: string | null };
   rows: Row[];
@@ -269,6 +270,26 @@ export function ReviewsView() {
                           ))}
                       </select>
                     </div>
+                    {u.suggestion && (
+                      <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                        <span>
+                          Suggested: <span className="font-medium text-zinc-900 dark:text-zinc-100">{u.suggestion.shopName}</span> ({u.suggestion.reason})
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busy === u.key}
+                          onClick={() => act("/api/theme-reviews/links", { themeId: selected, reviewKey: u.key, shopDomain: u.suggestion!.shopDomain }, u.key)}
+                          className="rounded-md border border-border-strong px-2 py-0.5 font-medium hover:bg-surface-muted"
+                        >
+                          Confirm
+                        </button>
+                      </p>
+                    )}
+                    {!u.suggestion && u.beforeSales && (
+                      <p className="mt-1 text-xs text-status-warning-text">
+                        Dated before our first imported sale ({fmt(u.firstImportedSale)}): the sales sheet is probably incomplete for this period.
+                      </p>
+                    )}
                     <p className="line-clamp-2 text-zinc-600 dark:text-zinc-400">{u.text}</p>
                   </li>
                 ))}
