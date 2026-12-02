@@ -10,6 +10,9 @@ export const dynamic = "force-dynamic";
 
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
+const SHOWN_MONTHS = 6;
+const shortMonth = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+
 // One team member's whole record (owner, 2026-11-20): hours, value earned over time, projects handled, average review rating (weighted by the
 // hours on each reviewed project, with the number of reviews), this week's occupancy, and month by month.
 export default async function MemberPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ on?: string }> }) {
@@ -22,6 +25,8 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const { week } = data;
   const st = occupancyState(m.occupancy);
   const months = Object.entries(m.byMonth).sort((a, b) => b[0].localeCompare(a[0]));
+  const shownMonths = months.slice(0, SHOWN_MONTHS).map(([mo]) => mo);
+  const olderMonths = months.slice(SHOWN_MONTHS).map(([mo]) => mo);
   const monthMax = Math.max(0, ...months.map(([, v]) => v.minutes));
   const th = "px-4 py-2.5 font-medium";
 
@@ -188,6 +193,66 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
                 );
               })}
             </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="rounded-lg border border-border-subtle bg-surface">
+        <h3 className="px-4 pt-4 font-medium">
+          Hours by client and month <span className="font-normal text-zinc-500">· newest month first, last {SHOWN_MONTHS} months, older ones in Earlier</span>
+        </h3>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="bg-surface-muted text-left text-xs uppercase tracking-wide text-zinc-500">
+              <tr>
+                <th className={`${th} sticky left-0 bg-surface-muted`}>Project</th>
+                {shownMonths.map((mo) => (
+                  <th key={mo} className={`${th} whitespace-nowrap text-right`}>
+                    {shortMonth(mo)}
+                  </th>
+                ))}
+                {olderMonths.length > 0 && <th className={`${th} text-right`}>Earlier</th>}
+                <th className={`${th} text-right`}>Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {m.projects.map((p) => {
+                const earlier = olderMonths.reduce((s, mo) => s + (p.byMonth[mo] ?? 0), 0);
+                return (
+                  <tr key={p.projectId} className="hover:bg-surface-muted/50">
+                    <td className="sticky left-0 bg-surface px-4 py-2.5">
+                      <Link
+                        href={`/service/projects/${p.projectId}`}
+                        className="font-medium text-zinc-900 hover:text-primary hover:underline dark:text-zinc-100"
+                      >
+                        {data.projectInfo.get(p.projectId)?.name ?? "Unknown project"}
+                      </Link>
+                    </td>
+                    {shownMonths.map((mo) => (
+                      <td key={mo} className="px-4 py-2.5 text-right tabular-nums">
+                        {p.byMonth[mo] ? fmtMinutes(p.byMonth[mo]) : <span className="text-zinc-300 dark:text-zinc-600">—</span>}
+                      </td>
+                    ))}
+                    {olderMonths.length > 0 && <td className="px-4 py-2.5 text-right tabular-nums">{earlier ? fmtMinutes(earlier) : "—"}</td>}
+                    <td className="px-4 py-2.5 text-right font-medium tabular-nums">{fmtMinutes(p.minutes)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot className="border-t border-border-subtle bg-surface-muted/50 font-medium">
+              <tr>
+                <td className="sticky left-0 bg-surface-muted px-4 py-2.5">All clients</td>
+                {shownMonths.map((mo) => (
+                  <td key={mo} className="px-4 py-2.5 text-right tabular-nums">
+                    {fmtMinutes(m.byMonth[mo]?.minutes ?? 0)}
+                  </td>
+                ))}
+                {olderMonths.length > 0 && (
+                  <td className="px-4 py-2.5 text-right tabular-nums">{fmtMinutes(olderMonths.reduce((s, mo) => s + (m.byMonth[mo]?.minutes ?? 0), 0))}</td>
+                )}
+                <td className="px-4 py-2.5 text-right tabular-nums">{fmtMinutes(m.totalMinutes)}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </section>

@@ -68,6 +68,8 @@ export interface MemberProject {
   last30Minutes: number;
   lastReport: string;
   last28Minutes: number;
+  /** The member's minutes on this project by IST month (YYYY-MM). */
+  byMonth: Record<string, number>;
   /** The member's usual week on this project: their last 28 days / 4 (0 when the project is not running). */
   allocatedMinutes: number;
   /** The team's usual week on the project (its last 28 days / 4). */
@@ -180,6 +182,7 @@ export function computePerformance(input: PerfInput): MemberPerformance[] {
       rating: p.reviewRating,
       last30Minutes: 0,
       last28Minutes: 0,
+      byMonth: {},
       lastReport: e.date,
       allocatedMinutes: 0,
       weeklyMinutes: 0,
@@ -187,6 +190,7 @@ export function computePerformance(input: PerfInput): MemberPerformance[] {
     };
     if (e.date >= since28) mp.last28Minutes += e.minutes;
     mp.minutes += e.minutes;
+    mp.byMonth[month] = (mp.byMonth[month] ?? 0) + e.minutes;
     mp.valueCents += value;
     if (e.date >= since30) mp.last30Minutes += e.minutes;
     if (e.date > mp.lastReport) mp.lastReport = e.date;
