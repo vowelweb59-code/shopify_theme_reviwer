@@ -15,9 +15,15 @@ const shortMonth = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateStri
 
 // One team member's whole record (owner, 2026-11-20): hours, value earned over time, projects handled, average review rating (weighted by the
 // hours on each reviewed project, with the number of reviews), this week's occupancy, and month by month.
-export default async function MemberPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ on?: string }> }) {
+export default async function MemberPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ on?: string; month?: string }>;
+}) {
   const { slug } = await params;
-  const { on } = await searchParams;
+  const { on, month: monthParam } = await searchParams;
   await connectToDatabase();
   const data = await loadPerformance(on && /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : null);
   const m = data.members.find((x) => x.slug === slug);
@@ -25,6 +31,15 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const { week } = data;
   const st = occupancyState(m.occupancy);
   const months = Object.entries(m.byMonth).sort((a, b) => b[0].localeCompare(a[0]));
+  // Clicking a month (in the matrix header or the By month table) lists that month's clients (?month=YYYY-MM).
+  const picked = monthParam && m.byMonth[monthParam] ? monthParam : null;
+  const monthHref = (mo: string) => `/service/performance/${slug}?${new URLSearchParams({ ...(on ? { on } : {}), month: mo })}#month-clients`;
+  const pickedRows = picked
+    ? m.projects
+        .filter((p) => (p.byMonth[picked] ?? 0) > 0)
+        .map((p) => ({ p, minutes: p.byMonth[picked], valueCents: p.minutes ? Math.round((p.valueCents * p.byMonth[picked]) / p.minutes) : 0 }))
+        .sort((a, b) => b.minutes - a.minutes)
+    : [];
   const shownMonths = months.slice(0, SHOWN_MONTHS).map(([mo]) => mo);
   const olderMonths = months.slice(SHOWN_MONTHS).map(([mo]) => mo);
   const monthMax = Math.max(0, ...months.map(([, v]) => v.minutes));
@@ -208,7 +223,9 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
                 <th className={`${th} sticky left-0 bg-surface-muted`}>Project</th>
                 {shownMonths.map((mo) => (
                   <th key={mo} className={`${th} whitespace-nowrap text-right`}>
-                    {shortMonth(mo)}
+                    <Link href={monthHref(mo)} className={`hover:text-primary hover:underline ${mo === picked ? "text-primary" : ""}`}>
+                      {shortMonth(mo)}
+                    </Link>
                   </th>
                 ))}
                 {olderMonths.length > 0 && <th className={`${th} text-right`}>Earlier</th>}
@@ -257,9 +274,64 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
         </div>
       </section>
 
+      {picked && (
+        <section id="month-clients" className="scroll-mt-4 rounded-lg border border-primary/40 bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+            <h3 className="font-medium">
+              Clients in {monthLabel(picked)}{" "}
+              <span className="font-normal text-zinc-500">
+                · {fmtMinutes(m.byMonth[picked].minutes)} on {pickedRows.length} client{pickedRows.length === 1 ? "" : "s"}
+              </span>
+            </h3>
+            <Link href={on ? `/service/performance/${slug}?on=${on}` : `/service/performance/${slug}`} className="text-sm text-primary hover:underline">
+              Close
+            </Link>
+          </div>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead className="bg-surface-muted text-left text-xs uppercase tracking-wide text-zinc-500">
+                <tr>
+                  <th className={th}>Client project</th>
+                  <th className={th}>Status</th>
+                  <th className={`${th} text-right`}>Hours</th>
+                  <th className={`${th} text-right`}>Share</th>
+                  <th className={`${th} text-right`}>Value earned</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {pickedRows.map(({ p, minutes, valueCents }) => {
+                  const info = data.projectInfo.get(p.projectId);
+                  return (
+                    <tr key={p.projectId}>
+                      <td className="px-4 py-2.5">
+                        <Link href={`/service/projects/${p.projectId}`} className="font-medium hover:text-primary hover:underline">
+                          {info?.name ?? "Unknown project"}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-2.5">{info && <ServiceStatusBadge status={info.status as ServiceProjectStatus} />}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{fmtMinutes(minutes)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{Math.round((minutes / m.byMonth[picked].minutes) * 100)}%</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {valueCents ? (
+                          fmtUsd(valueCents)
+                        ) : info && info.hourlyRateCents === null && !info.fixed ? (
+                          <span className="text-zinc-400">no rate</span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <section className="rounded-lg border border-border-subtle bg-surface">
         <h3 className="px-4 pt-4 font-medium">
-          By month <span className="font-normal text-zinc-500">· newest first</span>
+          By month<span className="font-normal text-zinc-500">· newest first</span>
         </h3>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm">
@@ -273,7 +345,11 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
             <tbody className="divide-y divide-border-subtle">
               {months.map(([month, v]) => (
                 <tr key={month}>
-                  <td className="px-4 py-2.5">{monthLabel(month)}</td>
+                  <td className="px-4 py-2.5">
+                    <Link href={monthHref(month)} className={`hover:text-primary hover:underline ${month === picked ? "font-medium text-primary" : ""}`}>
+                      {monthLabel(month)}
+                    </Link>
+                  </td>
                   <td className="w-72 px-4 py-2.5">
                     <div className="tabular-nums">{fmtMinutes(v.minutes)}</div>
                     <div className="mt-1">
