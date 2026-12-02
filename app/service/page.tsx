@@ -22,6 +22,7 @@ import { projectHref } from "@/lib/service/ui/back";
 import { closeByLastReport, statusOnDay, type StatusStep } from "@/lib/service/projects/status-at";
 import { isMovedToOtherDept } from "@/lib/service/projects/dept-placement";
 import { loadProjectHealth } from "@/lib/service/api/project-health";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -103,23 +104,16 @@ const shiftMonth = (anchor: string, by: number) => {
 
 const h1 = (minutes: number) => (minutes / 60).toLocaleString("en-IN", { maximumFractionDigits: 1 });
 
-/** Small segmented switch (Type). */
-function Segments({ items }: { items: Array<{ to: string; text: string; on: boolean }> }) {
+/** Small switch built on the shared Tabs (Type, and the On hold groups). */
+function Segments({ items, chips = false }: { items: Array<{ to: string; text: string; on: boolean }>; chips?: boolean }) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="inline-flex overflow-hidden rounded-md border border-border-subtle">
-        {items.map((i) => (
-          <Link
-            key={i.text}
-            href={i.to}
-            aria-current={i.on ? "page" : undefined}
-            className={`border-r border-border-subtle px-3 py-1.5 text-sm last:border-r-0 ${i.on ? "bg-primary-tint font-medium text-primary-tint-text" : "bg-surface text-zinc-600 hover:bg-surface-muted dark:text-zinc-400"}`}
-          >
-            {i.text}
-          </Link>
-        ))}
-      </div>
-    </div>
+    <Tabs
+      label="Switch"
+      size="sm"
+      variant={chips ? "chips" : "track"}
+      items={items.map((i) => ({ id: i.text, href: i.to, label: i.text }))}
+      activeId={items.find((i) => i.on)?.text ?? null}
+    />
   );
 }
 
@@ -130,27 +124,14 @@ const DOT: Record<string, string> = {
   all: "bg-status-not-tested-icon",
 };
 
-/** Status filter: one rounded group, the chosen status a raised pill with its colour dot and count (owner, 2026-11-18: make it look better; On hold second). */
-function Tabs({ items }: { items: Array<{ id: string; to: string; text: string; on: boolean; count: number }> }) {
+/** Status filter on the shared Tabs: the chosen status a raised pill with its colour dot and count (owner, 2026-11-18: On hold second). */
+function StatusTabs({ items }: { items: Array<{ id: string; to: string; text: string; on: boolean; count: number }> }) {
   return (
-    <nav aria-label="Project status" className="inline-flex flex-wrap gap-1 rounded-xl border border-border-subtle bg-surface-muted p-1">
-      {items.map((i) => (
-        <Link
-          key={i.id}
-          href={i.to}
-          aria-current={i.on ? "page" : undefined}
-          className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm transition-colors ${i.on ? "bg-surface font-semibold text-zinc-900 shadow-sm ring-1 ring-border-subtle dark:text-zinc-100" : "text-zinc-500 hover:bg-surface/60 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
-        >
-          <span className={`h-2 w-2 rounded-full ${DOT[i.id]}`} aria-hidden="true" />
-          {i.text}
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${i.on ? "bg-primary-tint text-primary-tint-text" : "bg-surface text-zinc-500"}`}
-          >
-            {i.count}
-          </span>
-        </Link>
-      ))}
-    </nav>
+    <Tabs
+      label="Project status"
+      items={items.map((i) => ({ id: i.id, href: i.to, label: i.text, count: i.count, dotClass: DOT[i.id] }))}
+      activeId={items.find((i) => i.on)?.id ?? null}
+    />
   );
 }
 
@@ -505,7 +486,7 @@ export default async function ServiceOverviewPage({
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <Tabs items={STATUS_TABS.map((s) => ({ id: s.id, to: h(tab.id, s.id, teamOnly), text: s.label, on: s.id === status.id, count: counts(s) }))} />
+        <StatusTabs items={STATUS_TABS.map((s) => ({ id: s.id, to: h(tab.id, s.id, teamOnly), text: s.label, on: s.id === status.id, count: counts(s) }))} />
         <div className="flex items-center gap-3">
           <Segments items={TABS.map((t) => ({ to: h(t.id, status.id, teamOnly), text: t.label, on: t.id === tab.id }))} />
           <Link
@@ -522,6 +503,7 @@ export default async function ServiceOverviewPage({
       {status.id === "on_hold" && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Segments
+            chips
             items={[
               { to: h(tab.id, "on_hold", teamOnly, { ...per, hold: undefined }), text: `All on hold ${onHoldAll.length}`, on: !holdFilter },
               { to: h(tab.id, "on_hold", teamOnly, { ...per, hold: "idle" }), text: `No activity ${holdCount("idle")}`, on: holdFilter === "idle" },

@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 // A pinned tab (vertical orientation only) always renders open and isn't
 // part of the single-open accordion below it — e.g. Theme Detail's
@@ -106,20 +107,7 @@ export function TabbedPageClient({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap gap-1 border-b border-border-subtle">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => selectTab(t.id)}
-                className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-                  activeTab === t.id ? "border-primary text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Tabs label={title || "Sections"} items={tabs.map((t) => ({ id: t.id, label: t.label }))} activeId={activeTab} onSelect={selectTab} />
           {(tabs.find((t) => t.id === activeTab) ?? tabs[0]).content}
         </>
       )}

@@ -19,6 +19,7 @@ import { ContractEditor } from "./_components/ContractEditor";
 import { InHouseEditor, KeywordsEditor, PeopleEditor, ProfileEditor, ReviewEditor } from "./_components/DetailsEditors";
 import { ManualHours } from "./_components/ManualHours";
 import { StatusControl } from "./_components/StatusControl";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -109,24 +110,15 @@ export default async function ServiceProjectPage({
         {project.description && <p className="mt-2 max-w-2xl text-sm text-zinc-500">{project.description}</p>}
       </div>
 
-      <nav aria-label="Project sections" className="flex gap-1 border-b border-border-subtle">
-        {[
+      <Tabs
+        label="Project sections"
+        full
+        items={[
           { id: "overview", label: "Overview", href: back ? `${base}?back=${encodeURIComponent(back)}` : base },
           { id: "settings", label: "Settings", href: `${base}?view=settings${back ? `&back=${encodeURIComponent(back)}` : ""}` },
-        ].map((t) => {
-          const on = (t.id === "settings") === settings;
-          return (
-            <Link
-              key={t.id}
-              href={t.href}
-              aria-current={on ? "page" : undefined}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm ${on ? "border-primary font-medium text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
-            >
-              {t.label}
-            </Link>
-          );
-        })}
-      </nav>
+        ]}
+        activeId={settings ? "settings" : "overview"}
+      />
 
       {!settings && (
         <>

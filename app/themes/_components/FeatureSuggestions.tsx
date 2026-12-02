@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { portfolioSuggestions, suggestionsByTheme, type ThemeFeatureInput } from "@/lib/themes/featureSuggestions";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 type View = "features" | "themes";
 
@@ -32,29 +33,16 @@ export function FeatureSuggestions({ themes }: { themes: ThemeFeatureInput[] }) 
             </p>
           </div>
         </div>
-        <div
-          className="inline-flex rounded-lg border border-border-subtle bg-surface-muted p-0.5 text-xs font-medium"
-          role="tablist"
-          aria-label="Suggestion view"
-        >
-          {(
-            [
-              ["features", "Across themes"],
-              ["themes", "Per theme"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={view === id}
-              onClick={() => setView(id)}
-              className={`rounded-md px-3 py-1.5 transition-colors ${view === id ? "bg-surface text-zinc-900 shadow-sm dark:text-zinc-100" : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Suggestion view"
+          size="sm"
+          items={[
+            { id: "features", label: "Across themes" },
+            { id: "themes", label: "Per theme" },
+          ]}
+          activeId={view}
+          onSelect={(id) => setView(id as typeof view)}
+        />
       </div>
 
       {view === "features" ? (

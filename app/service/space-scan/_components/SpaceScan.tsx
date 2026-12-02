@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PRIORITIES, TASK_GROUPS, type SpaceReview } from "@/lib/service/import/space-review";
 import { tagFromText } from "@/lib/service/projects/health";
 import { mutate } from "@/lib/service/ui/client";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 type Item = { id: string; sender: string; postedAt: string; text: string; reason: string };
 type Result = {
@@ -20,8 +21,6 @@ type Result = {
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 const age = (iso: string) => Math.max(0, Math.floor((Date.now() - +new Date(iso)) / 86_400_000));
 const btn = "rounded-md border border-border-subtle bg-surface px-3 py-1.5 text-sm hover:bg-surface-muted disabled:opacity-50";
-const chip = (on: boolean) =>
-  `rounded-full border px-2.5 py-1 text-xs ${on ? "border-primary text-primary" : "border-border-subtle text-zinc-500 hover:bg-surface-muted"}`;
 const PRIORITY_TONE: Record<string, string> = {
   High: "bg-status-pass-bg text-status-pass-text",
   Medium: "bg-status-warning-bg text-status-warning-text",
@@ -52,36 +51,30 @@ export function SpaceScan({ review, showScan = false }: { review: SpaceReview | 
         </p>
       )}
 
-      <div role="tablist" className="flex gap-1 border-b border-border-subtle">
-        {(
-          [
-            ["tasks", `Pending tasks${review ? ` (${review.tasks.length})` : ""}`],
-            ["opportunities", `Opportunities to pitch${review ? ` (${review.opportunities.length})` : ""}`],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === id ? "border-primary text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Live project chat summary"
+        items={[
+          { id: "tasks", label: "Pending tasks", count: review?.tasks.length },
+          { id: "opportunities", label: "Opportunities to pitch", count: review?.opportunities.length },
+        ]}
+        activeId={tab}
+        onSelect={(id) => setTab(id as typeof tab)}
+      />
 
       {review && tab === "tasks" && (
         <>
-          <div className="flex flex-wrap gap-2">
-            {[{ id: "all", label: "All" }, ...TASK_GROUPS].map((g) => (
-              <button key={g.id} type="button" onClick={() => setGroup(g.id)} className={chip(group === g.id)}>
-                {g.label}
-                {g.id !== "all" ? ` (${review.tasks.filter((t) => t.group === g.id).length})` : ""}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Task group"
+            variant="chips"
+            size="sm"
+            items={[{ id: "all", label: "All" }, ...TASK_GROUPS].map((g) => ({
+              id: g.id,
+              label: g.label,
+              count: g.id === "all" ? undefined : review.tasks.filter((t) => t.group === g.id).length,
+            }))}
+            activeId={group}
+            onSelect={setGroup}
+          />
           <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm">
             {tasks.map((t, i) => (
               <li key={i} className={`space-y-1 px-4 py-3 ${t.risk ? "border-l-4 border-status-fail-text bg-status-fail-bg" : ""}`}>
@@ -106,14 +99,18 @@ export function SpaceScan({ review, showScan = false }: { review: SpaceReview | 
 
       {review && tab === "opportunities" && (
         <>
-          <div className="flex flex-wrap gap-2">
-            {["all", ...PRIORITIES].map((p) => (
-              <button key={p} type="button" onClick={() => setPriority(p)} className={chip(priority === p)}>
-                {p === "all" ? "All" : p}
-                {p !== "all" ? ` (${review.opportunities.filter((o) => o.priority === p).length})` : ""}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Priority"
+            variant="chips"
+            size="sm"
+            items={["all", ...PRIORITIES].map((p) => ({
+              id: p,
+              label: p === "all" ? "All" : p,
+              count: p === "all" ? undefined : review.opportunities.filter((o) => o.priority === p).length,
+            }))}
+            activeId={priority}
+            onSelect={setPriority}
+          />
           <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm">
             {opps.map((o, i) => (
               <li key={i} className="space-y-1 px-4 py-3">
@@ -196,13 +193,14 @@ function WordingScan({ tab }: { tab: "tasks" | "opportunities" }) {
               {result.scanned.toLocaleString()} messages read, scanned {fmt(result.scannedAt)}. {result.tasks.length} possible tasks ({result.doneTasks} more
               look done), {result.opportunities.length} possible opportunities; newest 500 shown.
             </p>
-            <div className="flex flex-wrap gap-2">
-              {["all", ...reasons].map((r) => (
-                <button key={r} type="button" onClick={() => setReason(r)} className={chip(reason === r)}>
-                  {r === "all" ? "All" : r}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              label="Wording cue"
+              variant="chips"
+              size="sm"
+              items={["all", ...reasons].map((r) => ({ id: r, label: r === "all" ? "All" : r }))}
+              activeId={reason}
+              onSelect={setReason}
+            />
             <ul className="max-h-96 divide-y divide-border-subtle overflow-auto rounded-md border border-border-subtle">
               {shown.map((i) => (
                 <li key={i.id} className="space-y-1 px-3 py-2">

@@ -4,6 +4,7 @@ import { revenueByProject, type AppClient, type ProjectHours, type ProjectLine, 
 import { projectHref } from "@/lib/service/ui/back";
 import { fmtMinutes, fmtUsd, ServiceStatusBadge } from "@/lib/service/ui/format";
 import type { ServiceProjectStatus } from "@/models/service-shared";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 // Revenue tab (owner, 2026-11-17; by project since 2026-11-21): money actually taken (the sales sheet) against what the reported hours were
 // worth, for EVERY project of the app, so the total matches the Projects tab. For the chosen period a project is Active when the team
@@ -209,38 +210,14 @@ export function RevenueView({
             {from === last ? `${monthLabel(last)} (the newest month in the sales sheet).` : `${monthLabel(from)} to ${monthLabel(last)}.`}
           </p>
         </div>
-        <div className="inline-flex overflow-hidden rounded-md border border-border-subtle">
-          {RANGES.map((r) => (
-            <Link
-              key={r.id}
-              href={link(r.id, group.id)}
-              aria-current={r.id === range.id ? "page" : undefined}
-              className={`border-r border-border-subtle px-3 py-1.5 text-sm last:border-r-0 ${r.id === range.id ? "bg-primary-tint font-medium text-primary-tint-text" : "bg-surface text-zinc-600 hover:bg-surface-muted dark:text-zinc-400"}`}
-            >
-              {r.label}
-            </Link>
-          ))}
-        </div>
+        <Tabs label="Range" size="sm" items={RANGES.map((r) => ({ id: r.id, href: link(r.id, group.id), label: r.label }))} activeId={range.id} />
       </div>
 
-      <nav aria-label="Project activity" className="flex flex-wrap gap-5 border-b border-border-subtle">
-        {GROUPS.map((g) => (
-          <Link
-            key={g.id}
-            href={link(range.id, g.id)}
-            aria-current={g.id === group.id ? "page" : undefined}
-            className={`-mb-px flex items-center gap-2 border-b-2 pb-2 text-sm ${g.id === group.id ? "border-primary font-medium text-primary-tint-text" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
-          >
-            <span className={`h-2 w-2 rounded-full ${g.dot}`} aria-hidden="true" />
-            {g.label}
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${g.id === group.id ? "bg-primary-tint text-primary-tint-text" : "bg-surface-muted text-zinc-500"}`}
-            >
-              {counts[g.id]}
-            </span>
-          </Link>
-        ))}
-      </nav>
+      <Tabs
+        label="Project activity"
+        items={GROUPS.map((g) => ({ id: g.id, href: link(range.id, g.id), label: g.label, count: counts[g.id], dotClass: g.dot }))}
+        activeId={group.id}
+      />
       <p className="-mt-2 text-sm text-zinc-500">
         {group.label}: {group.hint}. {counts.active} active + {counts.inactive} inactive = {counts.all} projects.
       </p>

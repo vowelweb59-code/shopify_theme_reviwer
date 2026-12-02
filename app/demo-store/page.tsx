@@ -13,6 +13,7 @@ import { INDUSTRIES } from "@/lib/themes/industries";
 import { ThemeCategoriesTab } from "./_components/ThemeCategoriesTab";
 import { PotentialAffiliatesTab } from "./_components/PotentialAffiliatesTab";
 import { SuggestedAppsTab } from "./_components/SuggestedAppsTab";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 type DemoStoreRecord = {
   _id: string;
@@ -509,22 +510,7 @@ function DemoStoreView() {
     <PageContainer>
       <h1 className="text-3xl font-semibold text-zinc-950 dark:text-zinc-50">Shopify Demo Store</h1>
 
-      <div role="tablist" aria-label="Sections" className="flex flex-wrap gap-1 border-b border-border-subtle">
-        {VIEW_TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            id={`view-tab-${t.key}`}
-            aria-selected={view === t.key}
-            aria-controls={`view-panel-${t.key}`}
-            onClick={() => setView(t.key)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${view === t.key ? "border-primary font-medium text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Sections" full items={VIEW_TABS.map((t) => ({ id: t.key, label: t.label }))} activeId={view} onSelect={(id) => setView(id as typeof view)} />
 
       {view === "history" && (
         <div role="tabpanel" id="view-panel-history" aria-labelledby="view-tab-history" className="flex flex-col gap-4">
@@ -546,22 +532,12 @@ function DemoStoreView() {
 
           {!loading && data && (
             <div className="flex flex-col gap-4">
-              <div role="tablist" aria-label="Demo stores" className="flex flex-wrap gap-1 border-b border-border-subtle">
-                {data.stores.map((st) => (
-                  <button
-                    key={st.store}
-                    type="button"
-                    role="tab"
-                    id={`store-tab-${st.store}`}
-                    aria-selected={st.store === shownStore?.store}
-                    aria-controls="store-panel"
-                    onClick={() => setActiveStore(st.store)}
-                    className={`-mb-px border-b-2 px-3 py-2 text-sm ${st.store === shownStore?.store ? "border-primary font-medium text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
-                  >
-                    {st.store.replace(/\.myshopify\.com$/, "")}
-                  </button>
-                ))}
-              </div>
+              <Tabs
+                label="Demo stores"
+                items={data.stores.map((st) => ({ id: st.store, label: st.store.replace(/\.myshopify\.com$/, "") }))}
+                activeId={shownStore?.store ?? null}
+                onSelect={setActiveStore}
+              />
 
               {shownStore && (
                 <section role="tabpanel" id="store-panel" aria-labelledby={`store-tab-${shownStore.store}`} className="flex flex-col gap-3">

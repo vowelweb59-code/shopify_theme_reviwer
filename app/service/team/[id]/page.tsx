@@ -4,6 +4,7 @@ import { teamDetail } from "@/lib/service/api/team";
 import { fmtDelta, fmtMinutes, shiftWeek, weekLabel } from "@/lib/service/ui/format";
 import { Kpi, SECTION, WARN } from "../../_dashboard/kpi";
 import { ProfileCard } from "./profile-card";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -57,24 +58,15 @@ export default async function ServicePersonPage({
         <p className="mt-1 text-xs text-zinc-500">Reported and tracked hours, not Upwork-verified.</p>
       </div>
 
-      <nav aria-label="Team member sections" className="flex gap-1 border-b border-border-subtle">
-        {[
+      <Tabs
+        label="Team member sections"
+        full
+        items={[
           { id: "overview", label: "Overview", href: `/service/team/${id}` },
           { id: "settings", label: "Settings", href: `/service/team/${id}?view=settings` },
-        ].map((t) => {
-          const on = (t.id === "settings") === settings;
-          return (
-            <Link
-              key={t.id}
-              href={t.href}
-              aria-current={on ? "page" : undefined}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm ${on ? "border-primary font-medium text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"}`}
-            >
-              {t.label}
-            </Link>
-          );
-        })}
-      </nav>
+        ]}
+        activeId={settings ? "settings" : "overview"}
+      />
 
       {settings ? (
         <ProfileCard

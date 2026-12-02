@@ -10,6 +10,7 @@ import { DashboardControls, type ThemeOption } from "./DashboardControls";
 import { FilterBar } from "./FilterBar";
 import { useApi } from "./useApi";
 import { useDashboardParams } from "./useDashboardParams";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 export const ANALYTICS_SECTIONS = [
   { href: "/analytics", label: "Overview" },
@@ -61,26 +62,11 @@ export function AnalyticsShell({ children }: { children: ReactNode }) {
           <DashboardControls params={params} onChange={setParams} themes={themeOptions} />
           <FilterBar params={params} onChange={setParams} />
 
-          <nav
-            aria-label="Analytics sections"
-            className="-mb-2 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border-subtle [scrollbar-width:none]"
-          >
-            {ANALYTICS_SECTIONS.map((s) => {
-              const active = pathname === s.href;
-              return (
-                <Link
-                  key={s.href}
-                  href={linkQuery ? `${s.href}?${linkQuery}` : s.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm transition-colors ${
-                    active ? "border-primary font-medium text-primary" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-                  }`}
-                >
-                  {s.label}
-                </Link>
-              );
-            })}
-          </nav>
+          <Tabs
+            label="Analytics sections"
+            items={ANALYTICS_SECTIONS.map((s) => ({ id: s.href, href: linkQuery ? `${s.href}?${linkQuery}` : s.href, label: s.label }))}
+            activeId={pathname}
+          />
 
           {ready ? children : <p className="text-sm text-zinc-500">Choose a start and end date, then Apply.</p>}
         </>

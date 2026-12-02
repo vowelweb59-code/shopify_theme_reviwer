@@ -26,6 +26,7 @@ import {
 import { ThemeCostSection } from "./ThemeCostSection";
 import { ImportReportsModal } from "./ImportReportsModal";
 import { ProjectStatusPill } from "./ProjectStatusPill";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 type ProjectRow = {
   _id: string;
@@ -432,20 +433,7 @@ export function ProductTeamPage({ initialView, initialMonth }: { initialView: Vi
         </div>
       </div>
 
-      <div role="tablist" aria-label="View" className="-mb-4 flex gap-1 border-b border-border-subtle">
-        {VIEWS.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={view === id}
-            onClick={() => chooseView(id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${view === id ? "border-primary text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="View" full items={VIEWS.map(([id, label]) => ({ id, label }))} activeId={view} onSelect={(id) => chooseView(id as View)} />
 
       {view === "deadlines" && <DeadlinesView />}
       {view === "team" && <TeamView />}
@@ -457,51 +445,23 @@ export function ProductTeamPage({ initialView, initialMonth }: { initialView: Vi
       )}
 
       {view === "projects" && projects.length > 0 && (
-        <div role="tablist" aria-label="Portal" className="flex flex-wrap gap-1 border-b border-border-subtle">
-          {([...PORTALS, ...(unassigned > 0 ? (["none"] as const) : [])] as const).map((p) => {
-            const active = portalTab === p;
-            return (
-              <button
-                key={p}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setPortalTab(p)}
-                className={`-mb-px border-b-2 px-4 py-2 text-sm transition-colors ${
-                  active
-                    ? "border-primary font-medium text-zinc-950 dark:text-zinc-50"
-                    : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                }`}
-              >
-                {p === "none" ? "No portal" : p}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          label="Portal"
+          items={([...PORTALS, ...(unassigned > 0 ? (["none"] as const) : [])] as const).map((p) => ({ id: p, label: p === "none" ? "No portal" : p }))}
+          activeId={portalTab}
+          onSelect={(id) => setPortalTab(id as Portal | "none")}
+        />
       )}
 
       {view === "projects" && projects.length > 0 && (
-        <div role="tablist" aria-label="Project type" className="flex flex-wrap gap-2">
-          {PROJECT_TYPES.map((t) => {
-            const active = typeFilter === t;
-            return (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTypeFilter(t)}
-                className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-                  active
-                    ? "border-transparent bg-primary-tint font-medium text-primary-tint-text"
-                    : "border-border-subtle text-zinc-600 hover:border-border-strong dark:text-zinc-400"
-                }`}
-              >
-                {PROJECT_TYPE_LABELS[t]}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          label="Project type"
+          variant="chips"
+          size="sm"
+          items={PROJECT_TYPES.map((t) => ({ id: t, label: PROJECT_TYPE_LABELS[t] }))}
+          activeId={typeFilter}
+          onSelect={(id) => setTypeFilter(id as typeof typeFilter)}
+        />
       )}
 
       {view !== "projects" ? null : loading ? (

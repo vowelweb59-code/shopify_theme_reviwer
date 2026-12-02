@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { ASK_AFTER_DAYS, REMIND_AFTER_DAYS, requestMail, type ReviewStats, type Stage } from "@/lib/themes/reviewTracker";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 type ThemeRow = { id: string; name: string; slug: string | null; customers: number };
 type Review = { store: string; date: string | null; text: string; sharedBy?: number };
@@ -34,10 +35,6 @@ type Queue = "ready" | "remind" | "asked" | "reviewed" | "unmatched" | "other";
 
 const fmt = (d: string | null) =>
   d ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "";
-const tab = (on: boolean) =>
-  `-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm ${on ? "border-primary font-medium text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"}`;
-const pill = (on: boolean) =>
-  `rounded-full border px-3 py-1 text-sm ${on ? "border-transparent bg-primary-tint font-medium text-primary-tint-text" : "border-border-subtle text-zinc-600 hover:bg-surface-muted dark:text-zinc-400"}`;
 const btn =
   "rounded-full border border-border-subtle px-2.5 py-1 text-xs text-zinc-700 hover:border-border-strong hover:text-zinc-950 disabled:opacity-50 dark:text-zinc-300";
 const btnPrimary = "rounded-full bg-primary px-2.5 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50";
@@ -150,13 +147,13 @@ export function ReviewsView() {
 
   return (
     <div className="space-y-4">
-      <nav aria-label="Theme" className="flex gap-1 overflow-x-auto border-b border-border-subtle">
-        {list.map((t) => (
-          <button key={t.id} type="button" onClick={() => setThemeId(t.id)} className={tab(t.id === selected)}>
-            {t.name} <span className="text-xs text-zinc-400">{t.customers}</span>
-          </button>
-        ))}
-      </nav>
+      <Tabs
+        label="Theme"
+        items={list.map((t) => ({ id: t.id, label: t.name, count: t.customers }))}
+        activeId={selected}
+        onSelect={setThemeId}
+        className="w-full"
+      />
 
       {detail.error && <p className="text-sm text-status-fail-text">{detail.error}</p>}
       {!d && !detail.error && <p className="text-sm text-zinc-500">Reading the Theme Store reviews…</p>}
@@ -167,13 +164,13 @@ export function ReviewsView() {
           <Summary stats={d.stats} />
           <MonthBars months={d.stats.perMonth} />
 
-          <div className="flex flex-wrap items-center gap-2">
-            {QUEUES.map((q) => (
-              <button key={q.id} type="button" onClick={() => setQueue(q.id)} className={pill(queue === q.id)}>
-                {q.label} ({counts[q.id]})
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Review queue"
+            variant="chips"
+            items={QUEUES.map((q) => ({ id: q.id, label: q.label, count: counts[q.id] }))}
+            activeId={queue}
+            onSelect={(id) => setQueue(id as Queue)}
+          />
 
           {(queue === "ready" || queue === "remind") && (
             <Section

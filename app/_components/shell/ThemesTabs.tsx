@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 // Themes, Product Team, Sales, Analytics and the Shopify Theme Store are one section (owner 2026-11-30). They keep their own addresses;
 // this tab bar sits on top of each of them. A theme's or a project's own page (/themes/<id>, /projects/<id>) has no bar.
@@ -29,40 +29,18 @@ const on = (pathname: string, href: string) => {
 export function ThemesTabs() {
   const pathname = usePathname();
   if (!TABS.some((t) => on(pathname, t.href))) return null;
+  const activeTop = TABS.find((t) => on(pathname, t.href))?.href ?? null;
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 pt-6">
-      <nav aria-label="Themes section" className="flex gap-1 overflow-x-auto border-b border-border-subtle">
-        {TABS.map((t) => {
-          const active = on(pathname, t.href);
-          return (
-            <Link
-              key={t.href}
-              href={t.href}
-              aria-current={active ? "page" : undefined}
-              title={t.hint}
-              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${active ? "border-primary text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"}`}
-            >
-              {t.label}
-            </Link>
-          );
-        })}
-      </nav>
+    <div className="mx-auto w-full max-w-6xl space-y-3 px-6 pt-6">
+      <Tabs label="Themes section" full items={TABS.map((t) => ({ id: t.href, href: t.href, label: t.label, title: t.hint }))} activeId={activeTop} />
       {on(pathname, "/themes") && (
-        <nav aria-label="Themes pages" className="mt-3 flex gap-2">
-          {THEME_SUB_TABS.map((t) => {
-            const active = t.href === "/themes" ? pathname === "/themes" : pathname.startsWith("/insights");
-            return (
-              <Link
-                key={t.href}
-                href={t.href}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-full border px-3 py-1 text-sm ${active ? "border-transparent bg-primary-tint font-medium text-primary-tint-text" : "border-border-subtle text-zinc-600 hover:bg-surface-muted dark:text-zinc-400"}`}
-              >
-                {t.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <Tabs
+          label="Themes pages"
+          variant="chips"
+          size="sm"
+          items={THEME_SUB_TABS.map((t) => ({ id: t.href, href: t.href, label: t.label }))}
+          activeId={pathname.startsWith("/insights") ? "/insights" : "/themes"}
+        />
       )}
     </div>
   );

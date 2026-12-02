@@ -9,6 +9,7 @@ import { EmptyState } from "@/app/_components/ui/EmptyState";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { DESIGNATION_SUGGESTIONS } from "@/lib/projects/constants";
 import { successRate, type OutcomeEntry } from "@/lib/projects/rounds";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 type Member = {
   _id: string;
@@ -369,27 +370,12 @@ export function TeamView() {
               rejection by Shopify counts in full for everyone; an internal rejection counts half for a Team Lead and in full for the rest.
             </p>
           </div>
-          <div role="tablist" aria-label="Success rate by role" className="flex flex-wrap gap-1 border-b border-border-subtle">
-            {ROLE_TABS.map((tab) => {
-              const active = roleTab === tab.label;
-              return (
-                <button
-                  key={tab.label}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setRoleTab(tab.label)}
-                  className={`-mb-px border-b-2 px-4 py-2 text-sm transition-colors ${
-                    active
-                      ? "border-primary font-medium text-zinc-950 dark:text-zinc-50"
-                      : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                  }`}
-                >
-                  {tab.label} ({members.filter(tab.match).length})
-                </button>
-              );
-            })}
-          </div>
+          <Tabs
+            label="Success rate by role"
+            items={ROLE_TABS.map((tab) => ({ id: tab.label, label: tab.label, count: members.filter(tab.match).length }))}
+            activeId={roleTab}
+            onSelect={(id) => setRoleTab(id as typeof roleTab)}
+          />
           <ResponsiveTable columns={successColumns} rows={successRows} rowKey={(m) => m._id} emptyMessage="No decided rounds yet." />
         </section>
       )}

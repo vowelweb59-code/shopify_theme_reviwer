@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 // The Service Team section's own tab strip: every page under /service sits behind it, apart from the theme team's pages.
 // Owner, 2026-11-16: only the projects overview is shown for now; the other tabs are hidden (their pages still exist and open by
@@ -25,21 +25,6 @@ const TABS = ALL_TABS.filter((t) => VISIBLE.has(t.href));
 
 export function ServiceNav() {
   const pathname = usePathname();
-  return (
-    <nav aria-label="Service team" className="flex flex-wrap gap-1 border-b border-border-subtle">
-      {TABS.map((t) => {
-        const active = t.exact ? pathname === t.href : pathname === t.href || pathname.startsWith(`${t.href}/`);
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${active ? "border-primary text-primary" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"}`}
-          >
-            {t.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
+  const activeId = TABS.find((t) => (t.exact ? pathname === t.href : pathname === t.href || pathname.startsWith(`${t.href}/`)))?.href ?? null;
+  return <Tabs label="Service team" full items={TABS.map((t) => ({ id: t.href, href: t.href, label: t.label }))} activeId={activeId} />;
 }

@@ -6,6 +6,7 @@ import type { FilterParam } from "@/lib/analytics/engine/filters";
 import type { BreakdownSort } from "@/lib/analytics/engine/params";
 import { BreakdownTable } from "./BreakdownTable";
 import { FILTER_LABELS } from "./FilterBar";
+import { Tabs } from "@/app/_components/ui/Tabs";
 
 /**
  * One analytics section (Geography, Pages): a card with a
@@ -34,20 +35,13 @@ export function BreakdownSection({
         description={description}
         action={
           dimensions.length > 1 && (
-            <div role="tablist" aria-label={`${title} dimension`} className="inline-flex rounded-full border border-border-subtle p-0.5 text-xs">
-              {dimensions.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  role="tab"
-                  aria-selected={dimension === d}
-                  onClick={() => setDimension(d)}
-                  className={`rounded-full px-3 py-1 font-medium ${dimension === d ? "bg-primary-tint text-primary-tint-text" : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
-                >
-                  {FILTER_LABELS[d]}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              label={`${title} dimension`}
+              size="sm"
+              items={dimensions.map((d) => ({ id: d, label: FILTER_LABELS[d] }))}
+              activeId={dimension}
+              onSelect={(id) => setDimension(id as typeof dimension)}
+            />
           )
         }
       />
