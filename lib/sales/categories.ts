@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { INDUSTRIES } from "@/lib/themes/industries";
 import { runFilteredRankingCheck } from "@/lib/themes/runFilteredRankingCheck";
 import { PresetCategory } from "@/models/preset-category";
+import { SalesStore } from "@/models/sales-store";
 import { Theme } from "@/models/theme";
 import { ThemeFilteredRank } from "@/models/theme-filtered-rank";
 import { ThemeRankingFilter } from "@/models/theme-ranking-filter";
@@ -14,10 +15,15 @@ import { presetNamesFor } from "./presetNames";
 // The suggestion is the collection where it ranks best; the user can
 // override it on the Sales page.
 
+/** Preset values in the store data that are a state of the store (or nothing), not a preset. */
+const NOT_PRESET_NAMES = ["closed", "store closed", "switched", "dropped", "password", "password protected", "unknown"];
+
 export type PresetCategoryRow = {
   themeId: string;
   themeName: string;
   presetName: string;
+  /** True for a preset the Theme Store no longer lists (replaced or removed) that stores still run: it can still be given a category. */
+  retired?: boolean;
   /** Every category the preset is listed in, best rank first. */
   listedIn: { industry: string; rank: number }[];
   suggested: string | null;
@@ -71,10 +77,34 @@ export async function listPresetCategories(themeIds?: string[]): Promise<PresetC
     .select("filterId themeId presetName rank")
     .lean<{ filterId: unknown; themeId: unknown; presetName: string; rank: number }[]>();
 
+  // Presets that stores run or that have a hand-set category but that the Theme Store no longer lists (replaced by other ones) still need a
+  // category, so they are added to the list (owner 2026-12-02: Zeal "Transform" could not be set because it is no longer a live preset).
+  const [allThemes, storePresets] = await Promise.all([
+    Theme.find({}).select("name").lean<{ name: string }[]>(),
+    SalesStore.find({ themeId: { $in: themes.map((t) => t._id) } })
+      .select("themeId detectedPreset manualPreset")
+      .lean<{ themeId: unknown; detectedPreset: string | null; manualPreset: string | null }[]>(),
+  ]);
+  const notPresets = new Set([...allThemes.map((t) => t.name.toLowerCase()), ...NOT_PRESET_NAMES]);
+  const extraByTheme = new Map<string, Map<string, string>>();
+  const addExtra = (themeId: unknown, name: string | null | undefined) => {
+    const n = (name ?? "").trim();
+    if (!n || notPresets.has(n.toLowerCase())) return;
+    const m = extraByTheme.get(String(themeId)) ?? new Map<string, string>();
+    if (!m.has(n.toLowerCase())) m.set(n.toLowerCase(), n);
+    extraByTheme.set(String(themeId), m);
+  };
+  for (const st of storePresets) addExtra(st.themeId, st.manualPreset ?? st.detectedPreset);
+  for (const sc of stored) if (sc.manual) addExtra(sc.themeId, sc.presetName);
+
   const byKey = new Map(stored.map((s) => [`${s.themeId}|${s.presetName.toLowerCase()}`, s]));
   const rows: PresetCategoryRow[] = [];
   for (const t of themes) {
-    for (const presetName of presetNamesFor(t)) {
+    const live = presetNamesFor(t);
+    const liveKeys = new Set(live.map((n) => n.toLowerCase()));
+    const retired = [...(extraByTheme.get(String(t._id))?.entries() ?? [])].filter(([k]) => !liveKeys.has(k)).map(([, n]) => n);
+    for (const presetName of [...live, ...retired.sort((a, b) => a.localeCompare(b))]) {
+      const isRetired = !liveKeys.has(presetName.toLowerCase());
       const key = `${t._id}|${presetName.toLowerCase()}`;
       const s = byKey.get(key);
       const listed = new Map<string, number>();
@@ -91,6 +121,7 @@ export async function listPresetCategories(themeIds?: string[]): Promise<PresetC
         themeId: String(t._id),
         themeName: t.name,
         presetName,
+        ...(isRetired ? { retired: true } : {}),
         listedIn,
         suggested,
         manual: s?.manual ?? null,

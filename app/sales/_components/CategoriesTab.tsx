@@ -13,6 +13,7 @@ type PresetCategory = {
   themeId: string;
   themeName: string;
   presetName: string;
+  retired?: boolean;
   listedIn: { industry: string; rank: number }[];
   suggested: string | null;
   manual: string | null;
@@ -135,7 +136,9 @@ export function CategoriesTab({
                     </td>
                     <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
                       {p.listedIn.length === 0 ? (
-                        <span className="italic text-zinc-500">Not found yet — refresh</span>
+                        <span className="italic text-zinc-500">
+                          {p.retired ? "No longer on the Theme Store (replaced or removed)" : "Not found yet — refresh"}
+                        </span>
                       ) : (
                         p.listedIn.map((l) => `${industryLabel(l.industry)} (#${l.rank})`).join(", ")
                       )}
