@@ -213,9 +213,14 @@ export default async function MemberPage({
       </section>
 
       <section className="rounded-lg border border-border-subtle bg-surface">
-        <h3 className="px-4 pt-4 font-medium">
-          Hours by client and month <span className="font-normal text-zinc-500">· newest month first, last {SHOWN_MONTHS} months, older ones in Earlier</span>
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+          <h3 className="font-medium">
+            Hours by client and month <span className="font-normal text-zinc-500">· newest month first, last {SHOWN_MONTHS} months, older ones in Earlier</span>
+          </h3>
+          <a href={`/api/service/performance/${slug}/export`} className="text-sm text-primary hover:underline">
+            Download CSV (all months)
+          </a>
+        </div>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-surface-muted text-left text-xs uppercase tracking-wide text-zinc-500">
@@ -283,9 +288,14 @@ export default async function MemberPage({
                 · {fmtMinutes(m.byMonth[picked].minutes)} on {pickedRows.length} client{pickedRows.length === 1 ? "" : "s"}
               </span>
             </h3>
-            <Link href={on ? `/service/performance/${slug}?on=${on}` : `/service/performance/${slug}`} className="text-sm text-primary hover:underline">
-              Close
-            </Link>
+            <div className="flex items-center gap-4 text-sm">
+              <a href={`/api/service/performance/${slug}/export?month=${picked}`} className="text-primary hover:underline">
+                Download CSV
+              </a>
+              <Link href={on ? `/service/performance/${slug}?on=${on}` : `/service/performance/${slug}`} className="text-primary hover:underline">
+                Close
+              </Link>
+            </div>
           </div>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
