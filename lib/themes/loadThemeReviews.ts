@@ -4,6 +4,8 @@ import { fetchPublicText } from "@/lib/net/fetchPublic";
 import { Theme } from "@/models/theme";
 import { SaleRecord } from "@/models/sale-record";
 import { SalesStore } from "@/models/sales-store";
+import { ReviewMailConnection } from "@/models/review-mail";
+import { mailboxForTheme } from "./reviewMailboxes";
 import { ReviewLinkDoc, ReviewRequestDoc } from "@/models/review-tracking";
 import { fixMojibake } from "@/lib/sales/parseSalesFile";
 import { matchReviews, parseReviewsPage, suggestMatches, type Customer, type StoreReview } from "./themeReviews";
@@ -134,5 +136,9 @@ export async function themeReviewRows(themeId: string) {
   rowsOut.sort((a, b) => b.firstBought.localeCompare(a.firstBought));
   const stats = reviewStats(kept, stillUnmatched, requests, now);
   const url = theme.themeStoreSlug ? `https://themes.shopify.com/themes/${theme.themeStoreSlug}` : null;
-  return { theme: { id: themeId, name: theme.name, url }, rows: rowsOut, unmatched: stillUnmatched, stats, totalReviews: reviews.length, reviewError };
+  // The mailbox that sends this theme's review requests, and whether it is connected yet (null: the theme's mailbox is managed by someone else).
+  const box = mailboxForTheme(theme.name);
+  const conn = box ? await ReviewMailConnection.findOne({ key: box.key }).select("email status").lean<{ email: string; status: string } | null>() : null;
+  const mailbox = box ? { key: box.key, label: box.label, address: box.address, connected: conn?.status === "active", email: conn?.email ?? null } : null;
+  return { theme: { id: themeId, name: theme.name, url }, mailbox, rows: rowsOut, unmatched: stillUnmatched, stats, totalReviews: reviews.length, reviewError };
 }

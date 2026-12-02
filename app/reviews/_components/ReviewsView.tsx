@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { ASK_AFTER_DAYS, REMIND_AFTER_DAYS, requestMail, type ReviewStats, type Stage } from "@/lib/themes/reviewTracker";
 
@@ -22,6 +22,8 @@ type Suggestion = { shopDomain: string; shopName: string; reason: string };
 type Unmatched = Review & { key: string; suggestion: Suggestion | null; beforeSales: boolean; firstImportedSale: string | null };
 type Detail = {
   theme: { id: string; name: string; url: string | null };
+  /** The author mailbox that sends this theme's requests; null when someone else manages it (the draft link is used). */
+  mailbox: { key: string; label: string; address: string; connected: boolean; email: string | null } | null;
   rows: Row[];
   unmatched: Unmatched[];
   stats: ReviewStats;
@@ -54,10 +56,22 @@ const OTHER_NOTE: Record<string, string> = {
  */
 export function ReviewsView() {
   const themes = useApi<{ themes: ThemeRow[] }>("/api/theme-reviews");
-  const [themeId, setThemeId] = useState<string | null>(null);
+  // Back from Zoho's sign-in: ?theme=<id>&mailConnected=<address> or &mailError=<reason>.
+  const [back] = useState(() => (typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search)));
+  const [themeId, setThemeId] = useState<string | null>(back.get("theme"));
   const [queue, setQueue] = useState<Queue>("ready");
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(() =>
+    back.get("mailConnected")
+      ? { ok: true, text: `${back.get("mailConnected")} is connected. Press Send request again to send.` }
+      : back.get("mailError")
+        ? { ok: false, text: back.get("mailError") ?? "" }
+        : null
+  );
+  useEffect(() => {
+    if (back.has("mailConnected") || back.has("mailError")) window.history.replaceState(null, "", "/reviews");
+  }, [back]);
   const list = themes.data?.themes ?? [];
   const selected = themeId ?? list[0]?.id ?? null;
   const detail = useApi<Detail>(selected ? `/api/theme-reviews?themeId=${selected}` : null);
@@ -76,6 +90,30 @@ export function ReviewsView() {
   }
   const request = (shopDomain: string, action: "asked" | "declined" | "clear") =>
     act("/api/theme-reviews/requests", { themeId: selected, shopDomain, action }, `${shopDomain}:${action}`);
+
+  // Send from the theme's connected mailbox; the first time (not connected) the browser goes to Zoho's sign-in for it and comes back here.
+  async function send(r: Row) {
+    if (!d?.mailbox) return;
+    const key = `${r.shopDomain}:send`;
+    setBusy(key);
+    setNotice(null);
+    const res = await fetch("/api/theme-reviews/mail/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ themeId: selected, shopDomain: r.shopDomain }),
+    }).catch(() => null);
+    const data = (await res?.json().catch(() => ({}))) as { connect?: string; error?: string; from?: string };
+    if (res?.status === 409 && data.connect) {
+      // A full page navigation to the API route (Zoho sign-in), not a Next page.
+      window.location.assign(
+        new URL(`/api/theme-reviews/mail/connect?mailbox=${encodeURIComponent(data.connect)}&theme=${selected}`, window.location.origin).href
+      );
+      return;
+    }
+    setBusy(null);
+    setNotice(res?.ok ? { ok: true, text: `Sent to ${r.shopEmail} from ${data.from}.` } : { ok: false, text: data.error ?? "Could not send." });
+    detail.reload();
+  }
 
   const rowsOf = (...stages: Stage[]) => (d ? d.rows.filter((r) => stages.includes(r.stage)) : []);
   const ready = rowsOf("ready");
@@ -124,6 +162,7 @@ export function ReviewsView() {
       {!d && !detail.error && <p className="text-sm text-zinc-500">Reading the Theme Store reviews…</p>}
       {d && (
         <>
+          {notice && <p className={`text-sm ${notice.ok ? "text-status-success-text" : "text-status-fail-text"}`}>{notice.text}</p>}
           {d.reviewError && <p className="text-sm text-status-warning-text">{d.reviewError}</p>}
           <Summary stats={d.stats} />
           <MonthBars months={d.stats.perMonth} />
@@ -140,7 +179,7 @@ export function ReviewsView() {
             <Section
               note={
                 queue === "ready"
-                  ? `Buyers who bought ${ASK_AFTER_DAYS}+ days ago, have an email, and have not reviewed. "Send request" opens your mail app with the message written; the app then notes the request.`
+                  ? `Buyers who bought ${ASK_AFTER_DAYS}+ days ago, have an email, and have not reviewed. ${d.mailbox ? `"Send request" sends the message from ${d.mailbox.address}${d.mailbox.connected ? "" : " (the first time you will be asked to connect that mailbox)"}.` : `"Send request" opens your mail app with the message written; the app then notes the request.`}`
                   : `Asked ${REMIND_AFTER_DAYS}+ days ago with no review yet. Send one reminder, then leave them be.`
               }
               action={
@@ -157,9 +196,15 @@ export function ReviewsView() {
                 showAsked={queue === "remind"}
                 actions={(r) => (
                   <>
-                    <a href={mailLink(r)} onClick={() => request(r.shopDomain, "asked")} className={btnPrimary}>
-                      {queue === "ready" ? "Send request" : "Send reminder"}
-                    </a>
+                    {d.mailbox ? (
+                      <button type="button" className={btnPrimary} disabled={busy === `${r.shopDomain}:send`} onClick={() => send(r)}>
+                        {busy === `${r.shopDomain}:send` ? "Sending…" : queue === "ready" ? "Send request" : "Send reminder"}
+                      </button>
+                    ) : (
+                      <a href={mailLink(r)} onClick={() => request(r.shopDomain, "asked")} className={btnPrimary}>
+                        {queue === "ready" ? "Send request" : "Send reminder"}
+                      </a>
+                    )}
                     <button type="button" className={btn} disabled={busy === `${r.shopDomain}:asked`} onClick={() => request(r.shopDomain, "asked")}>
                       Mark asked
                     </button>
