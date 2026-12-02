@@ -82,7 +82,7 @@ export function ReviewsView() {
   const remind = rowsOf("remind");
   const asked = rowsOf("asked");
   const reviewed = rowsOf("reviewed");
-  const other = rowsOf("too_new", "no_email", "declined", "refunded");
+  const other = rowsOf("refunded");
   const counts: Record<Queue, number> = {
     ready: ready.length,
     remind: remind.length,
@@ -194,7 +194,7 @@ export function ReviewsView() {
           )}
 
           {queue === "other" && (
-            <Section note="Why these buyers are not in the ask queue.">
+            <Section note="Buyers who were refunded: they are never asked for a review.">
               <CustomerTable
                 rows={other}
                 empty="None."
