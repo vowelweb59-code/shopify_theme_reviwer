@@ -6,7 +6,11 @@ import { Button } from "@/app/_components/ui/Button";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { INDUSTRIES, industryLabel } from "@/lib/themes/industries";
-import { MonthMatrix, SalesCell, SectionTitle, formatMoney, shareOf, type SalesSummary } from "./shared";
+import { MonthMatrix, SalesCell, SectionTitle, TONE_ROW, formatMoney, shareOf, type RowTone, type SalesSummary } from "./shared";
+
+/** Dropped / Closed / Password Protected stand out from the real categories (owner 2026-12-02). */
+const STATE_TONE: Record<string, RowTone> = { Dropped: "warning", Closed: "fail", "Password Protected": "info" };
+const toneOf = (key: string | null) => (key ? (STATE_TONE[key] ?? null) : null);
 
 type CategoryRow = SalesSummary["categories"][number];
 type PresetCategory = {
@@ -90,12 +94,18 @@ export function CategoriesTab({
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
         <SectionTitle title="Sales by category" description="Each preset counts under its one main category (set below)." />
-        <ResponsiveTable columns={columns} rows={data.categories} rowKey={(r) => r.category ?? "none"} emptyMessage="No sales imported yet." />
+        <ResponsiveTable
+          columns={columns}
+          rows={data.categories}
+          rowKey={(r) => r.category ?? "none"}
+          rowClassName={(r) => (toneOf(r.category) ? TONE_ROW[toneOf(r.category)!] : "")}
+          emptyMessage="No sales imported yet."
+        />
       </section>
 
       <section className="flex flex-col gap-3">
         <SectionTitle title="Categories by month" description="Net sales per category each month." />
-        <MonthMatrix rows={data.categoryMonths} months={data.months} rowHeader="Category" emptyMessage="No sales in these months." />
+        <MonthMatrix rows={data.categoryMonths} months={data.months} rowHeader="Category" emptyMessage="No sales in these months." tone={toneOf} />
       </section>
 
       <section className="flex flex-col gap-3">

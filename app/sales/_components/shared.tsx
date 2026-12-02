@@ -83,7 +83,29 @@ export function SalesCell({ m }: { m: Metrics }) {
  * month had how many sales" view. Scrolls sideways on narrow screens with
  * the row label pinned.
  */
-export function MonthMatrix({ rows, months, rowHeader, emptyMessage }: { rows: MonthMatrixRow[]; months: string[]; rowHeader: string; emptyMessage: string }) {
+/** Row tints that make a row stand out (Categories: Dropped, Closed, Password Protected). */
+export type RowTone = "warning" | "fail" | "info";
+export const TONE_ROW: Record<RowTone, string> = {
+  warning: "bg-status-warning-bg/70 border-l-4 border-l-status-warning-text",
+  fail: "bg-status-fail-bg/70 border-l-4 border-l-status-fail-text",
+  info: "bg-status-info-bg/70 border-l-4 border-l-primary",
+};
+const TONE_HEAD: Record<RowTone, string> = { warning: "bg-status-warning-bg", fail: "bg-status-fail-bg", info: "bg-status-info-bg" };
+
+export function MonthMatrix({
+  rows,
+  months,
+  rowHeader,
+  emptyMessage,
+  tone,
+}: {
+  rows: MonthMatrixRow[];
+  months: string[];
+  rowHeader: string;
+  emptyMessage: string;
+  /** Optional tint for a row, by its key. */
+  tone?: (key: string) => RowTone | null;
+}) {
   if (rows.length === 0) return <p className="text-sm text-zinc-500">{emptyMessage}</p>;
   const cols = [...months].reverse();
   const monthTotals = cols.map((m) => rows.reduce((n, r) => n + (r.byMonth[m]?.netSales ?? 0), 0));
@@ -108,8 +130,11 @@ export function MonthMatrix({ rows, months, rowHeader, emptyMessage }: { rows: M
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className="border-t border-border-subtle">
-              <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-surface px-3 py-2 text-left font-medium text-zinc-800 dark:text-zinc-200">
+            <tr key={r.key} className={`border-t border-border-subtle ${tone?.(r.key) ? TONE_ROW[tone(r.key)!] : ""}`}>
+              <th
+                scope="row"
+                className={`sticky left-0 z-10 whitespace-nowrap px-3 py-2 text-left font-medium text-zinc-800 dark:text-zinc-200 ${tone?.(r.key) ? TONE_HEAD[tone(r.key)!] : "bg-surface"}`}
+              >
                 {r.label}
               </th>
               <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatCount(r.total.netSales)}</td>

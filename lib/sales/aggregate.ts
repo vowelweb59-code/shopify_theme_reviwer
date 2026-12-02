@@ -94,6 +94,13 @@ export function installRate(installs: number | null, netSales: number): number |
 const STATE_CATEGORY = /^.+ \((switched|store closed|password page)\)$/;
 const STATE_HEAD: Record<string, string> = { switched: "Dropped", "store closed": "Closed", "password page": "Password Protected" };
 
+const STATE_HEAD_ORDER = Object.values(STATE_HEAD);
+/** 0 for an ordinary category, 1 to 3 for Dropped / Closed / Password Protected, which always sit at the bottom (owner 2026-12-02). */
+const stateRank = (category: string | null) => {
+  const i = STATE_HEAD_ORDER.indexOf(category ?? "");
+  return i === -1 ? 0 : i + 1;
+};
+
 /** The per-theme "(switched)", "(store closed)" and "(password page)" categories as three heads shared by every theme (owner 2026-12-02). */
 export function combineStateCategory(category: string): string {
   const m = STATE_CATEGORY.exec(category);
@@ -174,8 +181,8 @@ export function buildSummary(sales: SaleInput[], ga: GaMonth[], themeNames: Map<
       presets: [...new Set(sales.filter((s) => catOf(s) === cat).map((s) => s.preset))].sort(),
       ...m,
     }))
-    .sort((a, b) => b.netSales - a.netSales);
-  const categoryMonths = matrix(sales, catOf, (k) => categoryLabel(k || null));
+    .sort((a, b) => stateRank(a.category) - stateRank(b.category) || b.netSales - a.netSales);
+  const categoryMonths = matrix(sales, catOf, (k) => categoryLabel(k || null)).sort((a, b) => stateRank(a.key) - stateRank(b.key));
 
   const countries = [...groupBy(sales, (s) => s.country || "—")].map(([country, m]) => ({ country, ...m })).sort((a, b) => b.netSales - a.netSales);
 

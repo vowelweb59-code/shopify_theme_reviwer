@@ -87,6 +87,8 @@ describe("state categories", () => {
       label
     );
     const net = (c: string) => s.categories.find((x) => x.category === c)?.netSales;
+    expect(s.categories.map((c) => c.category).slice(-3)).toEqual(["Dropped", "Closed", "Password Protected"]);
+    expect(s.categoryMonths.map((r) => r.key).slice(-3)).toEqual(["Dropped", "Closed", "Password Protected"]);
     expect(net("Dropped")).toBe(2);
     expect(net("Closed")).toBe(1);
     expect(net("Password Protected")).toBe(1);
