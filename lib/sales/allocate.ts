@@ -6,7 +6,8 @@
 //  3. A sale with no preset whose store sits behind a Shopify password page (its storefront cannot be read) is **Password protected**
 //     (owner 2026-12-01: a classification of its own, like Dropped).
 //  4. A sale with no preset whose store is closed, or whose preset was set by hand to "Closed", is **Store closed**.
-//  5. Anything else without a preset (closed store, password page, could not be read) stays "Unknown", shown as Unallocated.
+//  5. Anything else without a preset (live store whose preset could not be determined, not readable, not checked yet) is counted under the
+//     theme's main preset (owner 2026-12-02: the "Unallocated sales" row is gone). UNKNOWN is no longer produced here.
 
 export const DROPPED = "Dropped";
 export const PASSWORD = "Password protected";
@@ -38,7 +39,7 @@ const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
 /** `ourThemeNames`: the names of every theme we sell (this one included). `themeName`: the theme whose sheet the sale is in. */
 export function allocatePreset(store: StoreForAllocation | undefined, themeName: string, ourThemeNames: readonly string[]): string {
-  if (!store) return UNKNOWN;
+  if (!store) return themeName;
   const ours = new Set(ourThemeNames.map(norm));
   const own = norm(themeName);
   const otherOurs = (name: string | null | undefined) => {
@@ -57,7 +58,8 @@ export function allocatePreset(store: StoreForAllocation | undefined, themeName:
   }
   if (store.status === "password") return PASSWORD;
   if (store.status === "unavailable") return STORE_CLOSED;
-  return UNKNOWN;
+  // Live (or not readable / not checked yet) but no preset could be determined: the theme's main preset (owner 2026-12-02).
+  return themeName;
 }
 
 export type UnallocatedStore = { themeId: string; shopDomain: string; status: string; sales: number; gross: number };
