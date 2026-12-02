@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { fetchPublicText } from "@/lib/net/fetchPublic";
 import { Theme } from "@/models/theme";
 import { SaleRecord } from "@/models/sale-record";
+import { SalesStore } from "@/models/sales-store";
 import { ReviewLinkDoc, ReviewRequestDoc } from "@/models/review-tracking";
 import { fixMojibake } from "@/lib/sales/parseSalesFile";
 import { matchReviews, parseReviewsPage, suggestMatches, type Customer, type StoreReview } from "./themeReviews";
@@ -92,9 +93,15 @@ export async function themeReviewRows(themeId: string) {
       linked.add(l.reviewKey);
     }
   }
+  // Closed stores (owner 2026-12-02) are left out of the customer lists; one that already wrote a review stays so its review stays matched.
+  const closedDocs = await SalesStore.find({ themeId, $or: [{ status: "unavailable" }, { manualPreset: /^(store )?closed$/i }] })
+    .select("shopDomain")
+    .lean<Array<{ shopDomain: string }>>();
+  const closed = new Set(closedDocs.map((d) => d.shopDomain));
+  const kept = rows.filter((r) => r.review || !closed.has(r.shopDomain));
   const open = unmatched.filter((u) => !linked.has(reviewKey(u)));
   const suggestions = suggestMatches(
-    rows.filter((r) => !r.review),
+    kept.filter((r) => !r.review),
     open
   );
   // A review dated before the theme's first imported sale cannot belong to a customer we have: the sales sheet is incomplete for that period.
@@ -116,9 +123,9 @@ export async function themeReviewRows(themeId: string) {
     askedAt: r.askedAt ? r.askedAt.toISOString() : null,
   }));
   const requestOf = new Map(requests.map((r) => [r.shopDomain, r]));
-  const rowsOut = rows.map((r) => ({ ...r, stage: stageOf(r, requestOf.get(r.shopDomain), now), askedAt: requestOf.get(r.shopDomain)?.askedAt ?? null }));
+  const rowsOut = kept.map((r) => ({ ...r, stage: stageOf(r, requestOf.get(r.shopDomain), now), askedAt: requestOf.get(r.shopDomain)?.askedAt ?? null }));
   rowsOut.sort((a, b) => b.firstBought.localeCompare(a.firstBought));
-  const stats = reviewStats(rows, stillUnmatched, requests, now);
+  const stats = reviewStats(kept, stillUnmatched, requests, now);
   const url = theme.themeStoreSlug ? `https://themes.shopify.com/themes/${theme.themeStoreSlug}` : null;
   return { theme: { id: themeId, name: theme.name, url }, rows: rowsOut, unmatched: stillUnmatched, stats, totalReviews: reviews.length, reviewError };
 }
