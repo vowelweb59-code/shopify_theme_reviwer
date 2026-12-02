@@ -73,22 +73,24 @@ describe("buildSummary", () => {
 });
 
 describe("state categories", () => {
-  it("combines a theme's switched, closed and password buckets into one category, leaving each preset's own category alone", () => {
+  it("puts switched, closed and password-protected sales of every theme under three heads, leaving each preset's own category alone", () => {
     const s = buildSummary(
       [
         sale({ shopDomain: "a", preset: "Dropped", category: "Zeal (switched)" }),
-        sale({ shopDomain: "b", preset: "Store closed", category: "Zeal (store closed)" }),
-        sale({ shopDomain: "c", preset: "Password protected", category: "Zeal (password page)" }),
-        sale({ shopDomain: "d", preset: "Ace", category: "clothing" }),
+        sale({ shopDomain: "b", preset: "Dropped", category: "Renovate (switched)" }),
+        sale({ shopDomain: "c", preset: "Store closed", category: "Zeal (store closed)" }),
+        sale({ shopDomain: "d", preset: "Password protected", category: "Renovate (password page)" }),
+        sale({ shopDomain: "e", preset: "Ace", category: "clothing" }),
       ],
       [],
       names,
       label
     );
-    const combined = s.categories.find((c) => c.category === "Zeal (dropped, closed & password protected)")!;
-    expect(combined).toMatchObject({ sales: 3, netSales: 3 });
-    expect(combined.presets).toEqual(["Dropped", "Password protected", "Store closed"]);
-    expect(s.categories.some((c) => c.category === "Zeal (switched)")).toBe(false);
-    expect(s.presets.find((p) => p.preset === "Dropped")!.category).toBe("Zeal (switched)");
+    const net = (c: string) => s.categories.find((x) => x.category === c)?.netSales;
+    expect(net("Dropped")).toBe(2);
+    expect(net("Closed")).toBe(1);
+    expect(net("Password Protected")).toBe(1);
+    expect(s.categories.some((c) => /\(/.test(c.category ?? ""))).toBe(false);
+    expect(s.presets.find((p) => p.preset === "Password protected")!.category).toBe("Renovate (password page)");
   });
 });

@@ -91,12 +91,13 @@ export function installRate(installs: number | null, netSales: number): number |
   return installs != null && netSales > 0 ? Math.round((installs / netSales) * 1000) / 10 : null;
 }
 
-const STATE_CATEGORY = /^(.+) \((?:switched|store closed|password page)\)$/;
+const STATE_CATEGORY = /^.+ \((switched|store closed|password page)\)$/;
+const STATE_HEAD: Record<string, string> = { switched: "Dropped", "store closed": "Closed", "password page": "Password Protected" };
 
-/** The per-theme "(switched)", "(store closed)" and "(password page)" categories as one combined category per theme. */
+/** The per-theme "(switched)", "(store closed)" and "(password page)" categories as three heads shared by every theme (owner 2026-12-02). */
 export function combineStateCategory(category: string): string {
   const m = STATE_CATEGORY.exec(category);
-  return m ? `${m[1]} (dropped, closed & password protected)` : category;
+  return m ? STATE_HEAD[m[1]] : category;
 }
 
 export function buildSummary(sales: SaleInput[], ga: GaMonth[], themeNames: Map<string, string>, categoryLabel: (slug: string | null) => string): SalesSummary {
@@ -164,7 +165,7 @@ export function buildSummary(sales: SaleInput[], ga: GaMonth[], themeNames: Map<
     return themeIds.length > 1 ? `${preset} (${themeNames.get(themeId) ?? "?"})` : preset;
   });
 
-  // Categories tab only: "Zeal (switched)", "Zeal (store closed)" and "Zeal (password page)" are one row per theme (owner 2026-12-02).
+  // Categories tab only: "Zeal (switched)", "Zeal (store closed)" and "Zeal (password page)" go under three heads, Dropped / Closed / Password Protected, for all themes (owner 2026-12-02).
   const catOf = (s: SaleInput) => combineStateCategory(s.category ?? "");
   const byCategory = groupBy(sales, catOf);
   const categories = [...byCategory]
