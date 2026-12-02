@@ -23,7 +23,7 @@ export function PresetsTab({ data }: { data: SalesSummary; multiTheme: boolean }
     <div className="flex flex-col gap-6">
       <SectionTitle
         title="Sales by preset"
-        description={`One table per theme. "Dropped" is sales whose store now runs a theme that is not ours; "Password protected" is stores behind a Shopify password page; "Store closed" is closed stores. "Refunds" is every refund of the theme, kept out of the presets. The last row, "Unallocated sales", is what could not be given to a preset: its preset could not be read from its live storefront (see the Stores tab). A store that has since bought another of our themes stays counted under this theme's main preset.`}
+        description={`One table per theme. "Dropped" is sales whose store now runs a theme that is not ours; "Password protected" is stores behind a Shopify password page; "Store closed" is closed stores. "Refunds" is every refund of the theme, kept out of the presets. A live store whose preset could not be determined, or that has since bought another of our themes, is counted under this theme's main preset.`}
       />
       {themes.length === 0 && <p className="text-sm text-zinc-500">No sales imported yet.</p>}
       {themes.map((themeId) => (
@@ -61,14 +61,12 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
   const presets = rows
     .filter((r) => r.preset !== UNALLOCATED && r.preset !== DROPPED && r.preset !== PASSWORD && r.preset !== STORE_CLOSED && r.preset !== REFUND)
     .sort((a, b) => b.netSales - a.netSales || b.gross - a.gross);
-  const unallocated = rows.find((r) => r.preset === UNALLOCATED) ?? null;
   const dropped = rows.find((r) => r.preset === DROPPED) ?? null;
   const password = rows.find((r) => r.preset === PASSWORD) ?? null;
   const closed = rows.find((r) => r.preset === STORE_CLOSED) ?? null;
   const refunds = rows.find((r) => r.preset === REFUND) ?? null;
   const total = theme.netSales;
-  const stuck = data.unallocatedStores.filter((x) => x.themeId === themeId);
-  // Every row together must equal the theme's total (presets + Dropped + Password protected + Store closed + Refunds + Unallocated).
+  // Every row together must equal the theme's total (presets + Dropped + Password protected + Store closed + Refunds).
   const rowSales = rows.reduce((n, r) => n + r.netSales, 0);
   const rowGross = Math.round(rows.reduce((n, r) => n + r.gross, 0) * 100) / 100;
   const matches = rowSales === total && Math.abs(rowGross - theme.gross) < 0.01;
@@ -101,7 +99,6 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
     ...(dropped ? [{ label: "Dropped (now on another theme)", sales: dropped.netSales, revenue: dropped.gross, kind: "dropped" as const }] : []),
     ...(closed ? [{ label: "Store closed", sales: closed.netSales, revenue: closed.gross, kind: "closed" as const }] : []),
     ...(password ? [{ label: "Password protected", sales: password.netSales, revenue: password.gross, kind: "password" as const }] : []),
-    ...(unallocated ? [{ label: "Unallocated sales", sales: unallocated.netSales, revenue: unallocated.gross, kind: "unallocated" as const }] : []),
   ];
 
   return (
@@ -112,7 +109,6 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
           <span className="font-medium text-zinc-800 dark:text-zinc-200">{formatCount(total)}</span> sales ·{" "}
           <span className="font-medium text-zinc-800 dark:text-zinc-200">{formatMoney(theme.gross)}</span> revenue · {presets.length} preset
           {presets.length === 1 ? "" : "s"}
-          {unallocated && <> · {shareOf(unallocated.netSales, total)} unallocated</>}
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -188,7 +184,6 @@ function ThemePresets({ data, themeId }: { data: SalesSummary; themeId: string }
               {password && <PasswordLine r={password} total={total} />}
               {closed && <ClosedLine r={closed} total={total} />}
               {refunds && <RefundLine r={refunds} total={total} />}
-              <UnallocatedLine r={unallocated} total={total} stores={stuck} />
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-border-strong bg-surface-muted font-semibold">
@@ -262,25 +257,6 @@ function DroppedLine({ r, total }: { r: PresetRow; total: number }) {
   );
 }
 
-const STATUS_WORDS: Record<string, string> = {
-  password: "behind a password page",
-  unavailable: "store closed",
-  error: "couldn't be checked",
-  pending: "not checked yet",
-  live: "live, preset not recognised",
-  dropped: "switched theme",
-};
-
-/** "3 behind a password page, 2 store closed" for the stores behind the Unallocated row. */
-function reasonSummary(stores: { status: string }[]): string {
-  const n = new Map<string, number>();
-  for (const s of stores) n.set(s.status, (n.get(s.status) ?? 0) + 1);
-  return [...n]
-    .sort((a, b) => (a[0] === "password" ? -1 : b[0] === "password" ? 1 : b[1] - a[1]))
-    .map(([status, c]) => `${c} ${STATUS_WORDS[status] ?? status}`)
-    .join(", ");
-}
-
 /** Sales whose store sits behind a Shopify password page: its storefront cannot be read, so its preset is unknown. */
 function PasswordLine({ r, total }: { r: PresetRow; total: number }) {
   return (
@@ -329,24 +305,6 @@ function ClosedLine({ r, total }: { r: PresetRow; total: number }) {
       </td>
       <td className="px-3 py-2 text-right tabular-nums">{shareOf(r.netSales, total)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{formatMoney(r.gross)}</td>
-    </tr>
-  );
-}
-
-function UnallocatedLine({ r, total, stores }: { r: PresetRow | null; total: number; stores: { status: string }[] }) {
-  const reasons = stores.length ? reasonSummary(stores) : r?.category ? industryLabel(r.category) : "";
-  return (
-    <tr className="border-t-2 border-border-strong bg-surface-muted/60">
-      <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold italic text-zinc-700 dark:text-zinc-300">
-        Unallocated sales
-      </th>
-      <td className="max-w-[28rem] px-3 py-2 text-xs text-zinc-500" title={reasons}>
-        {r ? reasons || "Preset could not be determined" : "—"}
-      </td>
-      <td className="px-3 py-2 text-right tabular-nums">{r ? formatCount(r.stores) : 0}</td>
-      <td className="px-3 py-2 text-right">{r ? <SalesCell m={r} /> : <span className="tabular-nums">0</span>}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{r ? shareOf(r.netSales, total) : "—"}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{r ? formatMoney(r.gross) : formatMoney(0)}</td>
     </tr>
   );
 }
