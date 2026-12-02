@@ -30,6 +30,9 @@ export function themeStoreReviews(slug: string): Promise<StoreReview[]> {
   });
 }
 
+/** A closed store: Shopify says "store unavailable", or its preset was set by hand to Closed (owner 2026-12-02). */
+const CLOSED_FILTER = { $or: [{ status: "unavailable" }, { manualPreset: /^(store )?closed$/i }] };
+
 /** The themes that have sales, with how many customers (distinct stores) each has. */
 export async function reviewThemes() {
   await connectToDatabase();
@@ -37,7 +40,11 @@ export async function reviewThemes() {
   const themes = await Theme.find({ _id: { $in: counts.map((c) => c._id) } })
     .select("name themeStoreSlug")
     .lean<Array<{ _id: unknown; name: string; themeStoreSlug?: string | null }>>();
-  const n = new Map(counts.map((c) => [String(c._id), c.stores.length]));
+  const closedDocs = await SalesStore.find(CLOSED_FILTER).select("themeId shopDomain").lean<Array<{ themeId: unknown; shopDomain: string }>>();
+  const closedBy = new Map<string, Set<string>>();
+  for (const d of closedDocs) closedBy.set(String(d.themeId), (closedBy.get(String(d.themeId)) ?? new Set()).add(d.shopDomain));
+  // Closed stores are not customers here (the same rule as the lists below; a closed store that wrote a review is not told apart in this count).
+  const n = new Map(counts.map((c) => [String(c._id), c.stores.filter((d) => !closedBy.get(String(c._id))?.has(d)).length]));
   return themes
     .map((t) => ({ id: String(t._id), name: t.name, slug: t.themeStoreSlug ?? null, customers: n.get(String(t._id)) ?? 0 }))
     .sort((a, b) => b.customers - a.customers);
@@ -94,7 +101,7 @@ export async function themeReviewRows(themeId: string) {
     }
   }
   // Closed stores (owner 2026-12-02) are left out of the customer lists; one that already wrote a review stays so its review stays matched.
-  const closedDocs = await SalesStore.find({ themeId, $or: [{ status: "unavailable" }, { manualPreset: /^(store )?closed$/i }] })
+  const closedDocs = await SalesStore.find({ themeId, ...CLOSED_FILTER })
     .select("shopDomain")
     .lean<Array<{ shopDomain: string }>>();
   const closed = new Set(closedDocs.map((d) => d.shopDomain));
