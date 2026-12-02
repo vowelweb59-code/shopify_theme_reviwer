@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsReply, requestMail, reviewStats, stageOf, type TrackedCustomer } from "./reviewTracker";
+import { requestMail, reviewStats, stageOf, type TrackedCustomer } from "./reviewTracker";
 
 const NOW = new Date("2026-12-01T00:00:00Z");
 const cust = (over: Partial<TrackedCustomer> = {}): TrackedCustomer => ({
@@ -28,13 +28,6 @@ describe("stageOf", () => {
   });
 });
 
-describe("needsReply", () => {
-  it("flags complaints and bug reports only", () => {
-    expect(needsReply("Lots of bugs and unfinished features. Add to Cart doesn't work properly.")).toBe(true);
-    expect(needsReply("Clean design, easy to customize.")).toBe(false);
-  });
-});
-
 describe("reviewStats", () => {
   it("counts matched and unmatched reviews, the review rate and the last 12 months", () => {
     const customers = [
@@ -48,7 +41,6 @@ describe("reviewStats", () => {
     expect(s.matched).toBe(1);
     expect(s.rate).toBe(50); // 1 of the 2 customers that could be asked
     expect(s.last30).toBe(1);
-    expect(s.needReply).toBe(1);
     expect(s.perMonth).toHaveLength(12);
     expect(s.perMonth.at(-1)).toEqual({ month: "2026-12", count: 0 });
     expect(s.perMonth.find((m) => m.month === "2026-11")?.count).toBe(1);

@@ -1,5 +1,5 @@
-// Review tracker rules (owner 2026-12-01: "a system like Judge.me with the available resources"): what to ask, who was asked, what came back,
-// what needs a reply. Pure: the page and the API feed it the customers (with the review their store wrote), the Theme Store reviews no
+// Review tracker rules (owner 2026-12-01: "a system like Judge.me with the available resources"): what to ask, who was asked, what came back.
+// Pure: the page and the API feed it the customers (with the review their store wrote), the Theme Store reviews no
 // customer matched, and the requests the team has sent. The numbers below are my choices, change on request.
 
 /** A customer is first asked this many days after buying (time to install and use the theme). */
@@ -35,13 +35,6 @@ export function stageOf(c: TrackedCustomer, request: ReviewRequest | undefined, 
   return "ready";
 }
 
-/** Words that make a review worth a look and a reply (a bug report, a complaint), whatever the rest says. */
-const NEGATIVE =
-  /\b(bug|bugs|buggy|broken|doesn'?t work|does not work|not working|unfinished|issue|issues|problem|problems|slow|laggy|crash|crashes|refund|disappoint\w*|poor|terrible|awful|worst|waste|missing|error|errors|can'?t|cannot|useless|not recommend\w*|misleading)\b/i;
-export function needsReply(text: string): boolean {
-  return NEGATIVE.test(text);
-}
-
 export type ReviewStats = {
   customers: number;
   /** Reviews on the Theme Store: those matched to a customer plus those that matched nobody. */
@@ -53,7 +46,6 @@ export type ReviewStats = {
   stages: Record<Stage, number>;
   /** Reviews posted in the last 30 days (matched or not). */
   last30: number;
-  needReply: number;
   /** Reviews per month, oldest first, the last 12 months ending with the current one: [{ month: "2026-11", count }]. */
   perMonth: { month: string; count: number }[];
 };
@@ -89,7 +81,6 @@ export function reviewStats(
     rate: askable > 0 ? Math.round((stages.reviewed / askable) * 1000) / 10 : null,
     stages,
     last30: all.filter((r) => r.date && r.date >= cutoff).length,
-    needReply: all.filter((r) => needsReply(r.text)).length,
     perMonth: months.map((month) => ({ month, count: counts.get(month) ?? 0 })),
   };
 }

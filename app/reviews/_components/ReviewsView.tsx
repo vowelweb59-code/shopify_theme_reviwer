@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useApi } from "@/app/analytics/_components/useApi";
-import { ASK_AFTER_DAYS, REMIND_AFTER_DAYS, needsReply, requestMail, type ReviewStats, type Stage } from "@/lib/themes/reviewTracker";
+import { ASK_AFTER_DAYS, REMIND_AFTER_DAYS, requestMail, type ReviewStats, type Stage } from "@/lib/themes/reviewTracker";
 
 type ThemeRow = { id: string; name: string; slug: string | null; customers: number };
 type Review = { store: string; date: string | null; text: string; sharedBy?: number };
@@ -28,7 +28,7 @@ type Detail = {
   totalReviews: number;
   reviewError: string | null;
 };
-type Queue = "ready" | "remind" | "asked" | "reviewed" | "reply" | "unmatched" | "other";
+type Queue = "ready" | "remind" | "asked" | "reviewed" | "unmatched" | "other";
 
 const fmt = (d: string | null) =>
   d ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "";
@@ -83,18 +83,11 @@ export function ReviewsView() {
   const asked = rowsOf("asked");
   const reviewed = rowsOf("reviewed");
   const other = rowsOf("too_new", "no_email", "declined", "refunded");
-  const replies = d
-    ? [
-        ...d.rows.filter((r) => r.review && needsReply(r.review.text)).map((r) => ({ who: r.shopName || r.shopDomain, review: r.review! })),
-        ...d.unmatched.filter((u) => needsReply(u.text)).map((u) => ({ who: u.store, review: u })),
-      ].sort((a, b) => (b.review.date ?? "").localeCompare(a.review.date ?? ""))
-    : [];
   const counts: Record<Queue, number> = {
     ready: ready.length,
     remind: remind.length,
     asked: asked.length,
     reviewed: reviewed.length,
-    reply: replies.length,
     unmatched: d?.unmatched.length ?? 0,
     other: other.length,
   };
@@ -103,7 +96,6 @@ export function ReviewsView() {
     { id: "remind", label: "Reminder due" },
     { id: "asked", label: "Asked, waiting" },
     { id: "reviewed", label: "Reviewed" },
-    { id: "reply", label: "Needs a reply" },
     { id: "unmatched", label: "Unmatched reviews" },
     { id: "other", label: "Not askable" },
   ];
@@ -218,27 +210,6 @@ export function ReviewsView() {
             </Section>
           )}
 
-          {queue === "reply" && (
-            <Section note="Reviews that mention a bug, a problem or a complaint. Reply on the Theme Store (and fix it): an answered complaint reads well to the next buyer.">
-              {replies.length === 0 && <p className="px-4 py-6 text-center text-sm text-zinc-500">No review needs a reply.</p>}
-              <ul className="divide-y divide-border-subtle">
-                {replies.map((x, i) => (
-                  <li key={i} className="px-4 py-3 text-sm">
-                    <span className="font-medium">{x.who}</span> <span className="text-xs text-zinc-500">{fmt(x.review.date)}</span>
-                    <p className="text-zinc-700 dark:text-zinc-300">{x.review.text}</p>
-                  </li>
-                ))}
-              </ul>
-              {d.theme.url && replies.length > 0 && (
-                <p className="px-4 pb-3 text-xs">
-                  <a href={`${d.theme.url}/reviews`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                    Open the {d.theme.name} reviews on the Theme Store
-                  </a>
-                </p>
-              )}
-            </Section>
-          )}
-
           {queue === "unmatched" && (
             <Section note="The reviewing store's name matches no single shop name or domain in the sales sheets: a renamed store, a sale not imported, or a name several customers share. Link one to a customer if you know who wrote it.">
               {d.unmatched.length === 0 && <p className="px-4 py-6 text-center text-sm text-zinc-500">Every review is matched.</p>}
@@ -319,11 +290,7 @@ function Summary({ stats }: { stats: ReviewStats }) {
       <Card label="Reviews on the Theme Store" value={String(stats.reviews)} sub={`${stats.matched} matched to a buyer, ${stats.unmatched} not`} />
       <Card label="Review rate" value={stats.rate === null ? "—" : `${stats.rate}%`} sub="buyers who reviewed, of those who could be asked" />
       <Card label="Waiting to be asked" value={String(stats.stages.ready + stats.stages.remind)} sub={`${stats.stages.asked} asked, waiting for a reply`} />
-      <Card
-        label="Last 30 days"
-        value={String(stats.last30)}
-        sub={stats.needReply ? `${stats.needReply} review${stats.needReply === 1 ? "" : "s"} need a reply` : "new reviews"}
-      />
+      <Card label="Last 30 days" value={String(stats.last30)} sub="new reviews" />
     </div>
   );
 }
