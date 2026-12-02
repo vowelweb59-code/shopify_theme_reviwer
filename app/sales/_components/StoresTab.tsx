@@ -31,15 +31,6 @@ type Store = {
 type ThemePresets = { themeId: string; themeName: string; presets: string[] };
 export type DetectionProgress = { running: boolean; total: number; done: number };
 
-const STATUS: Record<Store["status"], { label: string; cls: string }> = {
-  live: { label: "Live", cls: "bg-status-pass-bg text-status-pass-text" },
-  password: { label: "Password page", cls: "bg-status-info-bg text-status-info-text" },
-  dropped: { label: "Switched theme", cls: "bg-status-warning-bg text-status-warning-text" },
-  unavailable: { label: "Store closed", cls: "bg-status-not-tested-bg text-status-not-tested-text" },
-  error: { label: "Couldn't check", cls: "bg-status-fail-bg text-status-fail-text" },
-  pending: { label: "Not checked yet", cls: "bg-status-not-tested-bg text-status-not-tested-text" },
-};
-
 /** Extra choices for a store whose preset can't be known, alongside the theme's presets. */
 const STATUS_PRESETS = ["Password", "Switched", "Closed"];
 const CUSTOM = "__custom__";
@@ -65,11 +56,13 @@ export function StoresTab({
   const { data, loading, reload } = useApi<{ stores: Store[]; themePresets?: ThemePresets[] }>(
     `/api/sales/stores${themeId ? `?themeId=${themeId}` : ""}#${detection?.done ?? 0}`
   );
-  const [filter, setFilter] = useState<"all" | Store["status"] | "unknown">("all");
   const [error, setError] = useState<string | null>(null);
   const stores = data?.stores ?? [];
   const themePresets = data?.themePresets ?? [];
-  const shown = stores.filter((s) => (filter === "all" ? true : filter === "unknown" ? !s.preset : s.status === filter));
+  // Only stores that switched to another theme (owner 2026-12-02; also one set by hand to Switched), biggest first.
+  const shown = stores
+    .filter((s) => s.status === "dropped")
+    .sort((a, b) => b.netSales - a.netSales || (a.shopName || a.shopDomain).localeCompare(b.shopName || b.shopDomain));
 
   async function setPreset(store: Store, value: string) {
     setError(null);
@@ -82,12 +75,6 @@ export function StoresTab({
     reload();
     onChanged();
   }
-
-  const counts = stores.reduce<Record<string, number>>((acc, s) => {
-    acc[s.status] = (acc[s.status] ?? 0) + 1;
-    if (!s.preset) acc.unknown = (acc.unknown ?? 0) + 1;
-    return acc;
-  }, {});
 
   const columns: TableColumn<Store>[] = [
     {
@@ -111,32 +98,24 @@ export function StoresTab({
     },
     {
       key: "theme",
-      header: "Theme",
+      header: "Switched from",
       render: (s) => <span className="font-medium text-zinc-900 dark:text-zinc-100">{s.themeName || "—"}</span>,
       sortValue: (s) => s.themeName.toLowerCase(),
     },
     { key: "sales", header: "Sales", render: (s) => <span className="tabular-nums">{s.netSales}</span>, sortValue: (s) => s.netSales, className: "text-right" },
     {
-      key: "status",
-      header: "Now",
-      render: (s) => (
-        <div>
-          <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
-          {s.status === "dropped" && s.liveSchemaName && <p className="mt-0.5 text-xs text-zinc-500">now on {s.liveSchemaName}</p>}
-          {s.status === "error" && s.error && (
-            <p className="mt-0.5 max-w-56 truncate text-xs text-zinc-500" title={s.error}>
-              {s.error}
-            </p>
-          )}
-        </div>
-      ),
-      sortValue: (s) => s.status,
-    },
-    {
-      key: "live",
-      header: "Live theme name",
-      render: (s) => <span className="text-zinc-600 dark:text-zinc-400">{s.liveThemeName ?? "—"}</span>,
-      sortValue: (s) => s.liveThemeName ?? "",
+      key: "to",
+      header: "Switched to",
+      render: (s) => {
+        const to = s.liveSchemaName ?? s.liveThemeName;
+        return (
+          <div>
+            <span className="font-medium text-zinc-900 dark:text-zinc-100">{to ?? "—"}</span>
+            {s.liveSchemaName && s.liveThemeName && s.liveThemeName !== s.liveSchemaName && <p className="text-xs text-zinc-500">named “{s.liveThemeName}”</p>}
+          </div>
+        );
+      },
+      sortValue: (s) => s.liveSchemaName ?? s.liveThemeName ?? "",
     },
     {
       key: "preset",
@@ -157,24 +136,11 @@ export function StoresTab({
     },
   ];
 
-  const FILTERS: { id: typeof filter; label: string }[] = [
-    { id: "all", label: `All (${stores.length})` },
-    { id: "live", label: `Live (${counts.live ?? 0})` },
-    { id: "password", label: `Password (${counts.password ?? 0})` },
-    { id: "dropped", label: `Switched (${counts.dropped ?? 0})` },
-    { id: "unavailable", label: `Closed (${counts.unavailable ?? 0})` },
-    // Not checked yet / couldn't check: without these chips the status counts don't add up to All.
-    ...((counts.pending ?? 0) > 0 ? [{ id: "pending" as const, label: `Not checked (${counts.pending})` }] : []),
-    ...((counts.error ?? 0) > 0 ? [{ id: "error" as const, label: `Couldn't check (${counts.error})` }] : []),
-    // Overlaps the status chips: any store, in any state, that has no preset yet.
-    { id: "unknown", label: `No preset, any status (${counts.unknown ?? 0})` },
-  ];
-
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle
-        title="Buyer stores"
-        description="What each store that bought the theme runs today. The preset comes from the live theme name (installed presets keep their name, e.g. “Precious”); when that's not possible it falls back to the sheet. Change any preset by hand."
+        title={`Switched stores (${shown.length})`}
+        description="Stores that bought one of our themes and now run another theme: the theme they bought (Switched from) and the theme they run today (Switched to). Biggest sales first."
         action={
           <Button variant="secondary" size="sm" onClick={onRecheck} loading={detection?.running}>
             {!detection?.running && <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
@@ -182,21 +148,8 @@ export function StoresTab({
           </Button>
         }
       />
-      <div role="group" aria-label="Filter stores" className="flex flex-wrap gap-1.5">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id)}
-            aria-pressed={filter === f.id}
-            className={`rounded-full border px-3 py-1 text-xs ${filter === f.id ? "border-primary bg-primary-tint text-primary-tint-text" : "border-border-subtle text-zinc-600 hover:border-border-strong dark:text-zinc-400"}`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
       {error && <p className="text-sm text-status-fail-text">{error}</p>}
-      <ResponsiveTable columns={columns} rows={shown} rowKey={(s) => s.id} emptyMessage={loading ? "Loading…" : "No stores here."} pageSize={30} />
+      <ResponsiveTable columns={columns} rows={shown} rowKey={(s) => s.id} emptyMessage={loading ? "Loading…" : "No switched stores."} pageSize={30} />
     </section>
   );
 }
