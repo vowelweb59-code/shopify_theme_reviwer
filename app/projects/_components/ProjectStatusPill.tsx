@@ -1,6 +1,6 @@
 import { PROJECT_STATUS_LABELS, type ProjectStatus } from "@/lib/projects/constants";
 
-const TONE: Record<ProjectStatus, string> = {
+export const STATUS_TONE: Record<ProjectStatus, string> = {
   planning: "bg-status-not-tested-bg text-status-not-tested-text",
   under_designing: "bg-primary-tint text-primary-tint-text",
   design_completed: "bg-primary-tint text-primary-tint-text",
@@ -16,5 +16,5 @@ const TONE: Record<ProjectStatus, string> = {
 };
 
 export function ProjectStatusPill({ status }: { status: ProjectStatus }) {
-  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${TONE[status]}`}>{PROJECT_STATUS_LABELS[status]}</span>;
+  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_TONE[status]}`}>{PROJECT_STATUS_LABELS[status]}</span>;
 }

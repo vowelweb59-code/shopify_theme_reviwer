@@ -29,6 +29,7 @@ export function ResponsiveTable<T>({
   theadClassName,
   rowClassName,
   pageSize,
+  compact,
 }: {
   columns: TableColumn<T>[];
   rows: T[];
@@ -49,6 +50,8 @@ export function ResponsiveTable<T>({
   // once. Omitted (the default everywhere else) means no pagination at
   // all — unaffected callers keep rendering every row exactly as before.
   pageSize?: number;
+  // Tighter cell padding and smaller text for dense tables that should fit one screen.
+  compact?: boolean;
 }) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -90,11 +93,11 @@ export function ResponsiveTable<T>({
   return (
     <>
       <div className="hidden overflow-x-auto rounded-lg border border-border-subtle sm:block">
-        <table className="w-full text-left text-sm">
+        <table className={`w-full text-left ${compact ? "text-xs" : "text-sm"}`}>
           <thead className={`border-b border-border-subtle text-xs uppercase ${theadClassName ?? "bg-surface-muted text-zinc-500"}`}>
             <tr>
               {columns.map((c) => (
-                <th key={c.key} className={`px-4 py-3 font-medium ${c.className ?? ""}`}>
+                <th key={c.key} className={`${compact ? "px-2.5 py-2" : "px-4 py-3"} font-medium ${c.className ?? ""}`}>
                   {c.sortValue ? (
                     <button
                       type="button"
@@ -122,7 +125,7 @@ export function ResponsiveTable<T>({
                 } ${rowClassName?.(row) ?? ""}`}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={`px-4 py-3 ${c.className ?? ""}`}>
+                  <td key={c.key} className={`${compact ? "px-2.5 py-2 align-top" : "px-4 py-3"} ${c.className ?? ""}`}>
                     {c.render(row)}
                   </td>
                 ))}

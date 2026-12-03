@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { useApi } from "@/app/analytics/_components/useApi";
-import { ProjectStatusPill } from "@/app/projects/_components/ProjectStatusPill";
+import { STATUS_TONE } from "@/app/projects/_components/ProjectStatusPill";
 import { PROJECT_STATUS_LABELS, PROJECT_STATUSES, PROJECT_TYPE_LABELS, type ProjectStatus, type ProjectType } from "@/lib/projects/constants";
-import { stageTiming, type DeadlineInfo } from "@/lib/projects/deadlines";
-import { day, StageLine, TimingLabel } from "@/app/projects/_components/deadlineFormat";
+import { stageTiming, type DeadlineInfo, type StageTiming } from "@/lib/projects/deadlines";
+import { StageLine, TimingLabel } from "@/app/projects/_components/deadlineFormat";
 
 type Row = DeadlineInfo & {
   _id: string;
@@ -35,19 +35,61 @@ type Row = DeadlineInfo & {
 };
 type Benchmark = { days: number; sample: number } | null;
 type Data = { today: string; benchmarks: { theme_development: Benchmark; preset_development: Benchmark }; projects: Row[] };
+type TimingFilter = "all" | "overdue" | "due_soon" | "on_track" | "no_deadline" | "stage_overdue";
 type Filter = "all" | "open" | "finished" | "uploaded_completed" | "rejected";
 
 // "Uploaded and Completed" (owner 2026-12-03): projects whose status is Theme Uploaded or Completed, by the status, not the deadline state.
 const UPLOADED_OR_COMPLETED = ["theme_uploaded", "completed"];
 
+/** "2026-10-29" -> "29 Oct 26": short enough for a dense table. */
+const shortDay = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
+
+/** One stage (design or development): who, when it started, its hand-set deadline and how that stands. */
+function StageCell({
+  who,
+  start,
+  deadline,
+  timing,
+  label,
+  onSave,
+}: {
+  who: string[];
+  start: string | null;
+  deadline: string | null;
+  timing: StageTiming;
+  label: string;
+  onSave: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="max-w-[11rem] truncate font-medium text-zinc-800 dark:text-zinc-200" title={who.join(", ")}>
+        {who.length ? who.join(", ") : <span className="font-normal text-zinc-400">No one yet</span>}
+      </div>
+      <div className="text-zinc-500">{start ? `Started ${shortDay(start)}` : "Not started"}</div>
+      <input
+        type="date"
+        aria-label={label}
+        className={INPUT_SM}
+        defaultValue={deadline ?? ""}
+        key={deadline ?? "none"}
+        onBlur={(e) => e.target.value !== (deadline ?? "") && onSave(e.target.value)}
+      />
+      <StageLine label="" t={timing} />
+    </div>
+  );
+}
+
 const dash = <span className="text-zinc-400">—</span>;
 
+const INPUT_SM = "w-[8.25rem] rounded-md border border-border-subtle bg-transparent px-1.5 py-0.5 text-xs";
 const INPUT = "rounded-md border border-border-subtle bg-transparent px-2 py-1 text-sm";
 
 /** The Deadlines view inside the Projects page (owner 2026-11-30: the Deadlines sidebar item moved into the Projects tab). */
 export function DeadlinesView() {
   const { data, loading, error, reload } = useApi<Data>("/api/deadlines");
   const [filter, setFilter] = useState<Filter>("open");
+  const [timing, setTiming] = useState<TimingFilter>("all");
   const [saveError, setSaveError] = useState<string | null>(null);
 
   async function saveDeadline(id: string, deadline: string) {
@@ -80,26 +122,50 @@ export function DeadlinesView() {
             ? r.status !== null && UPLOADED_OR_COMPLETED.includes(r.status)
             : r.state === filter
     );
+    // Deadline timing filter (owner 2026-12-03): the project deadline state, or "stage_overdue" = a design / development deadline has passed.
+    const stageOverdue = (r: Row) =>
+      (["design", "development"] as const).some(
+        (stage) =>
+          stageTiming({
+            stage,
+            deadline: stage === "design" ? r.designDeadline : r.developmentDeadline,
+            status: r.status,
+            developmentStarted: !!r.developmentStart,
+            today: data?.today ?? "",
+          }).state === "overdue"
+      );
+    const byTiming = timing === "all" ? shown : shown.filter((r) => (timing === "stage_overdue" ? stageOverdue(r) : r.state === timing));
     // Open work by date (overdue first, no deadline last), then what's finished, latest first.
     const rank = (r: Row) => (r.state === "finished" || r.state === "rejected" ? 2 : r.date ? 0 : 1);
-    return [...shown].sort(
+    return [...byTiming].sort(
       (a, b) => rank(a) - rank(b) || (rank(a) === 2 ? (b.date ?? "").localeCompare(a.date ?? "") : (a.date ?? "").localeCompare(b.date ?? ""))
     );
-  }, [data, filter]);
+  }, [data, filter, timing]);
 
   const overdue = data?.projects.filter((r) => r.state === "overdue").length ?? 0;
   const dueSoon = data?.projects.filter((r) => r.state === "due_soon").length ?? 0;
 
+  const stageOf = (r: Row, stage: "design" | "development") =>
+    stageTiming({
+      stage,
+      deadline: stage === "design" ? r.designDeadline : r.developmentDeadline,
+      status: r.status,
+      developmentStarted: !!r.developmentStart,
+      today: data?.today ?? "",
+    });
+
+  // Compact layout (owner 2026-12-03: all columns on one screen): the design and development facts sit together in one cell each.
   const columns: TableColumn<Row>[] = [
     {
       key: "project",
       header: "Project",
+      className: "min-w-[11rem]",
       render: (r) => (
         <div>
-          <Link href={`/projects/${r._id}`} className="font-medium text-zinc-950 hover:underline dark:text-zinc-50">
+          <Link href={`/projects/${r._id}`} className="text-sm font-medium text-zinc-950 hover:underline dark:text-zinc-50">
             {r.name}
           </Link>
-          <div className="text-xs text-zinc-500">{[PROJECT_TYPE_LABELS[r.type], r.portal].filter(Boolean).join(" · ")}</div>
+          <div className="text-zinc-500">{[PROJECT_TYPE_LABELS[r.type], r.portal].filter(Boolean).join(" · ")}</div>
         </div>
       ),
       sortValue: (r) => r.name.toLowerCase(),
@@ -107,57 +173,87 @@ export function DeadlinesView() {
     {
       key: "status",
       header: "Status",
-      // Editable here (owner 2026-12-03); a Theme Update has no status. A rejection's stage / type / date are still set on the project's page.
+      // Editable here; a Theme Update has no status. A rejection stage, type and date are still set on the project page.
       render: (r) =>
         r.status ? (
-          <div className="flex flex-col items-start gap-1">
-            <ProjectStatusPill status={r.status} />
-            <select
-              aria-label={`Status of ${r.name}`}
-              className={INPUT}
-              value={r.status}
-              key={r.status}
-              onChange={(e) => e.target.value !== r.status && saveStatus(r._id, e.target.value as ProjectStatus)}
-            >
-              {PROJECT_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {PROJECT_STATUS_LABELS[s]}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            aria-label={`Status of ${r.name}`}
+            className={`cursor-pointer rounded-full border-0 py-0.5 pl-2 pr-1 text-xs font-medium ${STATUS_TONE[r.status]}`}
+            value={r.status}
+            key={r.status}
+            onChange={(e) => e.target.value !== r.status && saveStatus(r._id, e.target.value as ProjectStatus)}
+          >
+            {PROJECT_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {PROJECT_STATUS_LABELS[st]}
+              </option>
+            ))}
+          </select>
         ) : (
           dash
         ),
       sortValue: (r) => r.status ?? "",
     },
     {
+      key: "design",
+      header: "Design",
+      className: "min-w-[10.5rem]",
+      render: (r) => (
+        <StageCell
+          who={r.designers}
+          start={r.designStart}
+          deadline={r.designDeadline}
+          timing={stageOf(r, "design")}
+          label={`Design deadline for ${r.name}`}
+          onSave={(v) => patchProject(r._id, { designDeadline: v }, "Could not save the design deadline.")}
+        />
+      ),
+      sortValue: (r) => r.designDeadline ?? "~",
+    },
+    {
+      key: "development",
+      header: "Development",
+      className: "min-w-[10.5rem]",
+      render: (r) => (
+        <StageCell
+          who={r.developers}
+          start={r.developmentStart}
+          deadline={r.developmentDeadline}
+          timing={stageOf(r, "development")}
+          label={`Development deadline for ${r.name}`}
+          onSave={(v) => patchProject(r._id, { developmentDeadline: v }, "Could not save the development deadline.")}
+        />
+      ),
+      sortValue: (r) => r.developmentDeadline ?? "~",
+    },
+    {
       key: "deadline",
-      header: "Deadline",
+      header: "Project deadline",
+      className: "min-w-[9.5rem]",
       render: (r) =>
         r.state === "rejected" ? (
           dash
         ) : r.state === "finished" ? (
           <div>
-            {r.date ? <span className="tabular-nums">{day(r.date)}</span> : <span className="text-zinc-400">No report yet</span>}
-            <div className="text-xs text-zinc-500">
+            {r.date ? <span className="tabular-nums">{shortDay(r.date)}</span> : <span className="text-zinc-400">No report yet</span>}
+            <div className="text-zinc-500">
               {r.date ? "last report" : ""}
               {r.deadline || r.averageDeadline
-                ? `${r.date ? " · " : ""}due ${day((r.deadline ?? r.averageDeadline) as string)}${r.deadline ? "" : " (average)"}`
+                ? `${r.date ? " · " : ""}due ${shortDay((r.deadline ?? r.averageDeadline) as string)}${r.deadline ? "" : " (avg)"}`
                 : ""}
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-0.5">
             <input
               type="date"
               aria-label={`Deadline for ${r.name}`}
-              className={INPUT}
+              className={INPUT_SM}
               defaultValue={r.deadline ?? ""}
               key={r.deadline ?? "none"}
               onBlur={(e) => e.target.value !== (r.deadline ?? "") && saveDeadline(r._id, e.target.value)}
             />
-            {!r.deadline && r.averageDeadline && <span className="text-xs text-zinc-500">Average-based: {day(r.averageDeadline)}</span>}
+            {!r.deadline && r.averageDeadline && <span className="text-zinc-500">Average: {shortDay(r.averageDeadline)}</span>}
           </div>
         ),
       sortValue: (r) => r.date ?? "~",
@@ -170,111 +266,21 @@ export function DeadlinesView() {
           r.type === "theme_update" ? (
             dash
           ) : (
-            <span className="tabular-nums text-zinc-600 dark:text-zinc-400">{r.usedDays} d used</span>
+            <span className="tabular-nums text-zinc-600 dark:text-zinc-400">{r.usedDays} d</span>
           )
         ) : (
           <div>
-            <span className="tabular-nums">{r.usedDays}</span> <span className="text-zinc-500">of {r.budgetDays} d</span>
+            <span className="tabular-nums">{r.usedDays}</span> <span className="text-zinc-500">/ {r.budgetDays} d</span>
             {r.extraDays ? (
-              <div className="text-xs font-medium text-status-fail-text">{r.extraDays} days extra</div>
+              <div className="font-medium text-status-fail-text">+{r.extraDays} d extra</div>
             ) : r.usedDays > 0 ? (
-              <div className="text-xs text-status-pass-text">within the average</div>
+              <div className="text-status-pass-text">within avg</div>
             ) : null}
           </div>
         ),
       sortValue: (r) => r.extraDays ?? -1,
     },
-    // Stage columns (owner 2026-12-03): start = first report of a designer / developer, names = who reported or is assigned in that role,
-    // stage deadlines are set by hand here.
-    {
-      key: "designStart",
-      header: "Design start",
-      render: (r) => (r.designStart ? <span className="tabular-nums">{day(r.designStart)}</span> : dash),
-      sortValue: (r) => r.designStart ?? "~",
-    },
-    {
-      key: "developmentStart",
-      header: "Development start",
-      render: (r) => (r.developmentStart ? <span className="tabular-nums">{day(r.developmentStart)}</span> : dash),
-      sortValue: (r) => r.developmentStart ?? "~",
-    },
-    {
-      key: "designers",
-      header: "Designer",
-      render: (r) => (r.designers.length ? r.designers.join(", ") : dash),
-      sortValue: (r) => r.designers.join(", ").toLowerCase(),
-    },
-    {
-      key: "developers",
-      header: "Developer",
-      render: (r) => (r.developers.length ? r.developers.join(", ") : dash),
-      sortValue: (r) => r.developers.join(", ").toLowerCase(),
-    },
-    {
-      key: "designDeadline",
-      header: "Design deadline",
-      render: (r) => (
-        <input
-          type="date"
-          aria-label={`Design deadline for ${r.name}`}
-          className={INPUT}
-          defaultValue={r.designDeadline ?? ""}
-          key={r.designDeadline ?? "none"}
-          onBlur={(e) =>
-            e.target.value !== (r.designDeadline ?? "") && patchProject(r._id, { designDeadline: e.target.value }, "Couldn't save the design deadline.")
-          }
-        />
-      ),
-      sortValue: (r) => r.designDeadline ?? "~",
-    },
-    {
-      key: "developmentDeadline",
-      header: "Development deadline",
-      render: (r) => (
-        <input
-          type="date"
-          aria-label={`Development deadline for ${r.name}`}
-          className={INPUT}
-          defaultValue={r.developmentDeadline ?? ""}
-          key={r.developmentDeadline ?? "none"}
-          onBlur={(e) =>
-            e.target.value !== (r.developmentDeadline ?? "") &&
-            patchProject(r._id, { developmentDeadline: e.target.value }, "Couldn't save the development deadline.")
-          }
-        />
-      ),
-      sortValue: (r) => r.developmentDeadline ?? "~",
-    },
-    {
-      key: "state",
-      header: "Timing",
-      render: (r) => (
-        <div>
-          <TimingLabel r={r} />
-          <StageLine
-            label="Design"
-            t={stageTiming({
-              stage: "design",
-              deadline: r.designDeadline,
-              status: r.status,
-              developmentStarted: !!r.developmentStart,
-              today: data?.today ?? "",
-            })}
-          />
-          <StageLine
-            label="Development"
-            t={stageTiming({
-              stage: "development",
-              deadline: r.developmentDeadline,
-              status: r.status,
-              developmentStarted: !!r.developmentStart,
-              today: data?.today ?? "",
-            })}
-          />
-        </div>
-      ),
-      sortValue: (r) => r.daysLeft ?? 99999,
-    },
+    { key: "state", header: "Timing", render: (r) => <TimingLabel r={r} />, sortValue: (r) => r.daysLeft ?? 99999 },
   ];
 
   return (
@@ -289,16 +295,29 @@ export function DeadlinesView() {
             {data ? ` ${overdue} overdue, ${dueSoon} due within a week.` : ""}
           </p>
         </div>
-        <label className="flex flex-col gap-1 text-xs text-zinc-500">
-          Show
-          <select className={INPUT} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
-            <option value="open">Open projects</option>
-            <option value="finished">Finished projects</option>
-            <option value="uploaded_completed">Uploaded and Completed</option>
-            <option value="rejected">Rejected projects</option>
-            <option value="all">All projects</option>
-          </select>
-        </label>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-xs text-zinc-500">
+            Show
+            <select className={INPUT} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+              <option value="open">Open projects</option>
+              <option value="finished">Finished projects</option>
+              <option value="uploaded_completed">Uploaded and Completed</option>
+              <option value="rejected">Rejected projects</option>
+              <option value="all">All projects</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-zinc-500">
+            Deadline timing
+            <select className={INPUT} value={timing} onChange={(e) => setTiming(e.target.value as TimingFilter)}>
+              <option value="all">All timings</option>
+              <option value="overdue">Overdue</option>
+              <option value="due_soon">Due within a week</option>
+              <option value="on_track">On track</option>
+              <option value="no_deadline">No deadline set</option>
+              <option value="stage_overdue">A stage is overdue</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       {data && (
@@ -329,6 +348,7 @@ export function DeadlinesView() {
         <p className="text-sm text-zinc-500">Loading…</p>
       ) : (
         <ResponsiveTable
+          compact
           columns={columns}
           rows={rows}
           rowKey={(r) => r._id}

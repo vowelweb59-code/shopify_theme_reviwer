@@ -51,9 +51,5 @@ export function StageLine({ label, t }: { label: string; t: StageTiming }) {
         : t.state === "done"
           ? "text-status-pass-text"
           : "text-zinc-500";
-  return (
-    <div className={`text-xs ${tone}`}>
-      {label}: {text}
-    </div>
-  );
+  return <div className={`text-xs ${tone}`}>{label ? `${label}: ${text}` : text}</div>;
 }
