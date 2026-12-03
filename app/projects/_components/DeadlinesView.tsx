@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
+import { Tabs } from "@/app/_components/ui/Tabs";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { STATUS_TONE } from "@/app/projects/_components/ProjectStatusPill";
 import { PROJECT_STATUS_LABELS, PROJECT_STATUSES, PROJECT_TYPE_LABELS, type ProjectStatus, type ProjectType } from "@/lib/projects/constants";
-import { stageTiming, type DeadlineInfo, type StageTiming } from "@/lib/projects/deadlines";
+import { stageTiming, type DeadlineInfo } from "@/lib/projects/deadlines";
 import { StageLine, TimingLabel } from "@/app/projects/_components/deadlineFormat";
 
 type Row = DeadlineInfo & {
@@ -45,41 +46,6 @@ const UPLOADED_OR_COMPLETED = ["theme_uploaded", "completed"];
 const shortDay = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
 
-/** One stage (design or development): who, when it started, its hand-set deadline and how that stands. */
-function StageCell({
-  who,
-  start,
-  deadline,
-  timing,
-  label,
-  onSave,
-}: {
-  who: string[];
-  start: string | null;
-  deadline: string | null;
-  timing: StageTiming;
-  label: string;
-  onSave: (value: string) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <div className="max-w-[11rem] truncate font-medium text-zinc-800 dark:text-zinc-200" title={who.join(", ")}>
-        {who.length ? who.join(", ") : <span className="font-normal text-zinc-400">No one yet</span>}
-      </div>
-      <div className="text-zinc-500">{start ? `Started ${shortDay(start)}` : "Not started"}</div>
-      <input
-        type="date"
-        aria-label={label}
-        className={INPUT_SM}
-        defaultValue={deadline ?? ""}
-        key={deadline ?? "none"}
-        onBlur={(e) => e.target.value !== (deadline ?? "") && onSave(e.target.value)}
-      />
-      <StageLine label="" t={timing} />
-    </div>
-  );
-}
-
 const dash = <span className="text-zinc-400">—</span>;
 
 const INPUT_SM = "w-[8.25rem] rounded-md border border-border-subtle bg-transparent px-1.5 py-0.5 text-xs";
@@ -90,6 +56,7 @@ export function DeadlinesView() {
   const { data, loading, error, reload } = useApi<Data>("/api/deadlines");
   const [filter, setFilter] = useState<Filter>("open");
   const [timing, setTiming] = useState<TimingFilter>("all");
+  const [view, setView] = useState<"overview" | "design" | "development">("overview");
   const [saveError, setSaveError] = useState<string | null>(null);
 
   async function saveDeadline(id: string, deadline: string) {
@@ -155,7 +122,7 @@ export function DeadlinesView() {
     });
 
   // Compact layout (owner 2026-12-03: all columns on one screen): the design and development facts sit together in one cell each.
-  const columns: TableColumn<Row>[] = [
+  const allCols: TableColumn<Row>[] = [
     {
       key: "project",
       header: "Project",
@@ -165,7 +132,7 @@ export function DeadlinesView() {
           <Link href={`/projects/${r._id}`} className="text-sm font-medium text-zinc-950 hover:underline dark:text-zinc-50">
             {r.name}
           </Link>
-          <div className="text-zinc-500">{[PROJECT_TYPE_LABELS[r.type], r.portal].filter(Boolean).join(" · ")}</div>
+          <div className="text-zinc-500">{r.portal}</div>
         </div>
       ),
       sortValue: (r) => r.name.toLowerCase(),
@@ -193,38 +160,6 @@ export function DeadlinesView() {
           dash
         ),
       sortValue: (r) => r.status ?? "",
-    },
-    {
-      key: "design",
-      header: "Design",
-      className: "min-w-[10.5rem]",
-      render: (r) => (
-        <StageCell
-          who={r.designers}
-          start={r.designStart}
-          deadline={r.designDeadline}
-          timing={stageOf(r, "design")}
-          label={`Design deadline for ${r.name}`}
-          onSave={(v) => patchProject(r._id, { designDeadline: v }, "Could not save the design deadline.")}
-        />
-      ),
-      sortValue: (r) => r.designDeadline ?? "~",
-    },
-    {
-      key: "development",
-      header: "Development",
-      className: "min-w-[10.5rem]",
-      render: (r) => (
-        <StageCell
-          who={r.developers}
-          start={r.developmentStart}
-          deadline={r.developmentDeadline}
-          timing={stageOf(r, "development")}
-          label={`Development deadline for ${r.name}`}
-          onSave={(v) => patchProject(r._id, { developmentDeadline: v }, "Could not save the development deadline.")}
-        />
-      ),
-      sortValue: (r) => r.developmentDeadline ?? "~",
     },
     {
       key: "deadline",
@@ -282,6 +217,70 @@ export function DeadlinesView() {
     },
     { key: "state", header: "Timing", render: (r) => <TimingLabel r={r} />, sortValue: (r) => r.daysLeft ?? 99999 },
   ];
+
+  const pick = (keys: string[]) => keys.map((k) => allCols.find((c) => c.key === k)).filter((c): c is TableColumn<Row> => !!c);
+
+  // One table per stage (owner 2026-12-03: "different tables for Design and development"): who worked it, when it started, its hand-set
+  // deadline and how that stands.
+  const stageCols = (stage: "design" | "development"): TableColumn<Row>[] => {
+    const design = stage === "design";
+    const who = (r: Row) => (design ? r.designers : r.developers);
+    const start = (r: Row) => (design ? r.designStart : r.developmentStart);
+    const deadlineOf = (r: Row) => (design ? r.designDeadline : r.developmentDeadline);
+    return [
+      {
+        key: `${stage}-who`,
+        header: design ? "Designer" : "Developer",
+        className: "min-w-[10rem]",
+        render: (r) => (who(r).length ? who(r).join(", ") : <span className="text-zinc-400">No one yet</span>),
+        sortValue: (r) => who(r).join(", ").toLowerCase(),
+      },
+      {
+        key: `${stage}-start`,
+        header: design ? "Design start" : "Development start",
+        render: (r) => (start(r) ? <span className="tabular-nums">{shortDay(start(r) as string)}</span> : <span className="text-zinc-400">Not started</span>),
+        sortValue: (r) => start(r) ?? "~",
+      },
+      {
+        key: `${stage}-deadline`,
+        header: design ? "Design deadline" : "Development deadline",
+        render: (r) => (
+          <input
+            type="date"
+            aria-label={`${design ? "Design" : "Development"} deadline for ${r.name}`}
+            className={INPUT_SM}
+            defaultValue={deadlineOf(r) ?? ""}
+            key={deadlineOf(r) ?? "none"}
+            onBlur={(e) =>
+              e.target.value !== (deadlineOf(r) ?? "") &&
+              patchProject(
+                r._id,
+                design ? { designDeadline: e.target.value } : { developmentDeadline: e.target.value },
+                design ? "Could not save the design deadline." : "Could not save the development deadline."
+              )
+            }
+          />
+        ),
+        sortValue: (r) => deadlineOf(r) ?? "~",
+      },
+      {
+        key: `${stage}-timing`,
+        header: "Timing",
+        render: (r) => {
+          const t = stageOf(r, stage);
+          return t.state === "none" ? <span className="text-zinc-400">No deadline set</span> : <StageLine label="" t={t} />;
+        },
+        sortValue: (r) => stageOf(r, stage).daysLeft ?? 99999,
+      },
+    ];
+  };
+
+  const columns: TableColumn<Row>[] =
+    view === "design"
+      ? [...pick(["project", "status"]), ...stageCols("design")]
+      : view === "development"
+        ? [...pick(["project", "status"]), ...stageCols("development")]
+        : pick(["project", "status", "deadline", "days", "state"]);
 
   return (
     <div className="space-y-6">
@@ -342,6 +341,17 @@ export function DeadlinesView() {
           })}
         </div>
       )}
+
+      <Tabs
+        label="Deadline tables"
+        activeId={view}
+        onSelect={(id) => setView(id as "overview" | "design" | "development")}
+        items={[
+          { id: "overview", label: "Overview" },
+          { id: "design", label: "Design" },
+          { id: "development", label: "Development" },
+        ]}
+      />
 
       {(error || saveError) && <p className="text-sm text-status-fail-text">{saveError ?? error}</p>}
       {loading && !data ? (
