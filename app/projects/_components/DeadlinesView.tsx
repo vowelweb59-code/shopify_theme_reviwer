@@ -56,7 +56,7 @@ export function DeadlinesView() {
   const { data, loading, error, reload } = useApi<Data>("/api/deadlines");
   const [filter, setFilter] = useState<Filter>("open");
   const [timing, setTiming] = useState<TimingFilter>("all");
-  const [view, setView] = useState<"overview" | "design" | "development">("overview");
+  const [view, setView] = useState<"design" | "development">("design");
   const [saveError, setSaveError] = useState<string | null>(null);
 
   async function saveDeadline(id: string, deadline: string) {
@@ -101,13 +101,16 @@ export function DeadlinesView() {
             today: data?.today ?? "",
           }).state === "overdue"
       );
-    const byTiming = timing === "all" ? shown : shown.filter((r) => (timing === "stage_overdue" ? stageOverdue(r) : r.state === timing));
+    // One status per table (owner 2026-12-03): Design = Under Designing only, Development = Under Development only.
+    const stageStatus = view === "design" ? "under_designing" : "under_development";
+    const shownStage = shown.filter((r) => r.status === stageStatus);
+    const byTiming = timing === "all" ? shownStage : shownStage.filter((r) => (timing === "stage_overdue" ? stageOverdue(r) : r.state === timing));
     // Open work by date (overdue first, no deadline last), then what's finished, latest first.
     const rank = (r: Row) => (r.state === "finished" || r.state === "rejected" ? 2 : r.date ? 0 : 1);
     return [...byTiming].sort(
       (a, b) => rank(a) - rank(b) || (rank(a) === 2 ? (b.date ?? "").localeCompare(a.date ?? "") : (a.date ?? "").localeCompare(b.date ?? ""))
     );
-  }, [data, filter, timing]);
+  }, [data, filter, timing, view]);
 
   const overdue = data?.projects.filter((r) => r.state === "overdue").length ?? 0;
   const dueSoon = data?.projects.filter((r) => r.state === "due_soon").length ?? 0;
@@ -275,12 +278,7 @@ export function DeadlinesView() {
     ];
   };
 
-  const columns: TableColumn<Row>[] =
-    view === "design"
-      ? [...pick(["project", "status"]), ...stageCols("design")]
-      : view === "development"
-        ? [...pick(["project", "status"]), ...stageCols("development")]
-        : pick(["project", "status", "deadline", "days", "state"]);
+  const columns: TableColumn<Row>[] = [...pick(["project", "status"]), ...stageCols(view)];
 
   return (
     <div className="space-y-6">
@@ -345,11 +343,10 @@ export function DeadlinesView() {
       <Tabs
         label="Deadline tables"
         activeId={view}
-        onSelect={(id) => setView(id as "overview" | "design" | "development")}
+        onSelect={(id) => setView(id as "design" | "development")}
         items={[
-          { id: "overview", label: "Overview" },
-          { id: "design", label: "Design" },
-          { id: "development", label: "Development" },
+          { id: "design", label: "Design", count: data?.projects.filter((r) => r.status === "under_designing").length },
+          { id: "development", label: "Development", count: data?.projects.filter((r) => r.status === "under_development").length },
         ]}
       />
 
