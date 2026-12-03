@@ -79,6 +79,17 @@ export async function loadDeadlines() {
     );
   }
 
+  // The same for each stage (owner 2026-12-03): the average design days and development days of the finished projects of the type,
+  // so a stage with no deadline set by hand is due its first designer / developer report + that average in working days.
+  const stageBenchmarks = {} as Record<BenchmarkType, { design: Benchmark | null; development: Benchmark | null }>;
+  for (const type of BENCHMARK_TYPES) {
+    const finished = projects.filter((p) => (p.type ?? "theme_development") === type && FINISHED_STATUSES.includes(p.status));
+    stageBenchmarks[type] = {
+      design: averageDays(finished.map((p) => totals.get(String(p._id))?.designDays ?? 0)),
+      development: averageDays(finished.map((p) => totals.get(String(p._id))?.developmentDays ?? 0)),
+    };
+  }
+
   const rows = projects.map((p) => {
     const type = p.type ?? "theme_development";
     const lastReportOn = (type === "preset_development" ? lastReport.get(`preset:${String(p._id)}`) : lastReport.get(`theme:${String(p.themeId)}`)) ?? null;
@@ -97,7 +108,15 @@ export async function loadDeadlines() {
         .map((m) => people.get(String(m.memberId)))
         .filter((x): x is { name: string; designation: string | null } => !!x)
     );
+    const stageBench = type === "theme_development" || type === "preset_development" ? stageBenchmarks[type as BenchmarkType] : null;
+    const designAverageDeadline = !rejected && stageBench?.design && roles.designStart ? addWorkingDays(roles.designStart, stageBench.design.days) : null;
+    const developmentAverageDeadline =
+      !rejected && stageBench?.development && roles.developmentStart ? addWorkingDays(roles.developmentStart, stageBench.development.days) : null;
     return {
+      designAverageDeadline,
+      developmentAverageDeadline,
+      designBudgetDays: rejected ? null : (stageBench?.design?.days ?? null),
+      developmentBudgetDays: rejected ? null : (stageBench?.development?.days ?? null),
       designStart: roles.designStart,
       developmentStart: roles.developmentStart,
       designers: roles.designers,
@@ -124,5 +143,5 @@ export async function loadDeadlines() {
     };
   });
 
-  return { today, benchmarks, projects: rows };
+  return { today, benchmarks, stageBenchmarks, projects: rows };
 }

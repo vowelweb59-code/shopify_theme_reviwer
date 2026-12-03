@@ -26,6 +26,10 @@ type Row = DeadlineInfo & {
   developers: string[];
   designDeadline: string | null;
   developmentDeadline: string | null;
+  designAverageDeadline: string | null;
+  developmentAverageDeadline: string | null;
+  designBudgetDays: number | null;
+  developmentBudgetDays: number | null;
   /** Average working days of the finished projects of this type, how many that is, the days this project has used, and the excess. */
   budgetDays: number | null;
   budgetSample: number | null;
@@ -95,7 +99,7 @@ export function DeadlinesView() {
         (stage) =>
           stageTiming({
             stage,
-            deadline: stage === "design" ? r.designDeadline : r.developmentDeadline,
+            deadline: stage === "design" ? (r.designDeadline ?? r.designAverageDeadline) : (r.developmentDeadline ?? r.developmentAverageDeadline),
             status: r.status,
             developmentStarted: !!r.developmentStart,
             today: data?.today ?? "",
@@ -118,7 +122,7 @@ export function DeadlinesView() {
   const stageOf = (r: Row, stage: "design" | "development") =>
     stageTiming({
       stage,
-      deadline: stage === "design" ? r.designDeadline : r.developmentDeadline,
+      deadline: stage === "design" ? (r.designDeadline ?? r.designAverageDeadline) : (r.developmentDeadline ?? r.developmentAverageDeadline),
       status: r.status,
       developmentStarted: !!r.developmentStart,
       today: data?.today ?? "",
@@ -230,6 +234,8 @@ export function DeadlinesView() {
     const who = (r: Row) => (design ? r.designers : r.developers);
     const start = (r: Row) => (design ? r.designStart : r.developmentStart);
     const deadlineOf = (r: Row) => (design ? r.designDeadline : r.developmentDeadline);
+    const averageOf = (r: Row) => (design ? r.designAverageDeadline : r.developmentAverageDeadline);
+    const budgetOf = (r: Row) => (design ? r.designBudgetDays : r.developmentBudgetDays);
     return [
       {
         key: `${stage}-who`,
@@ -248,23 +254,33 @@ export function DeadlinesView() {
         key: `${stage}-deadline`,
         header: design ? "Design deadline" : "Development deadline",
         render: (r) => (
-          <input
-            type="date"
-            aria-label={`${design ? "Design" : "Development"} deadline for ${r.name}`}
-            className={INPUT_SM}
-            defaultValue={deadlineOf(r) ?? ""}
-            key={deadlineOf(r) ?? "none"}
-            onBlur={(e) =>
-              e.target.value !== (deadlineOf(r) ?? "") &&
-              patchProject(
-                r._id,
-                design ? { designDeadline: e.target.value } : { developmentDeadline: e.target.value },
-                design ? "Could not save the design deadline." : "Could not save the development deadline."
-              )
-            }
-          />
+          <div className="flex flex-col gap-0.5">
+            <input
+              type="date"
+              aria-label={`${design ? "Design" : "Development"} deadline for ${r.name}`}
+              className={INPUT_SM}
+              defaultValue={deadlineOf(r) ?? ""}
+              key={deadlineOf(r) ?? "none"}
+              onBlur={(e) =>
+                e.target.value !== (deadlineOf(r) ?? "") &&
+                patchProject(
+                  r._id,
+                  design ? { designDeadline: e.target.value } : { developmentDeadline: e.target.value },
+                  design ? "Could not save the design deadline." : "Could not save the development deadline."
+                )
+              }
+            />
+            {!deadlineOf(r) && averageOf(r) && (
+              <span
+                className="text-zinc-500"
+                title={`Average ${budgetOf(r)} working days of the finished projects, from the first ${design ? "designer" : "developer"} report`}
+              >
+                Average: {shortDay(averageOf(r) as string)}
+              </span>
+            )}
+          </div>
         ),
-        sortValue: (r) => deadlineOf(r) ?? "~",
+        sortValue: (r) => deadlineOf(r) ?? averageOf(r) ?? "~",
       },
       {
         key: `${stage}-timing`,
@@ -278,7 +294,9 @@ export function DeadlinesView() {
     ];
   };
 
-  const columns: TableColumn<Row>[] = [...pick(["project", "status"]), ...stageCols(view)];
+  // The project deadline (editable, as before) sits between the stage's own deadline and the stage's timing.
+  const stage = stageCols(view);
+  const columns: TableColumn<Row>[] = [...pick(["project", "status"]), ...stage.slice(0, -1), ...pick(["deadline"]), ...stage.slice(-1)];
 
   return (
     <div className="space-y-6">
