@@ -1,4 +1,4 @@
-import type { DeadlineInfo } from "@/lib/projects/deadlines";
+import type { DeadlineInfo, StageTiming } from "@/lib/projects/deadlines";
 
 // Shared by the Deadlines page and each project's Deadline card, so both say the same thing.
 
@@ -28,4 +28,32 @@ export function TimingLabel({ r }: { r: Timing }) {
     default:
       return <span className="text-zinc-400">No deadline set</span>;
   }
+}
+
+/** One small line under the Timing label for a stage deadline ("Design: 3 days left"); nothing when the stage has no deadline. */
+export function StageLine({ label, t }: { label: string; t: StageTiming }) {
+  if (t.state === "none") return null;
+  const text =
+    t.state === "done"
+      ? "done"
+      : t.state === "overdue"
+        ? `overdue by ${plural(-(t.daysLeft ?? 0))}`
+        : t.state === "due_soon"
+          ? t.daysLeft === 0
+            ? "due today"
+            : `due in ${plural(t.daysLeft ?? 0)}`
+          : `${plural(t.daysLeft ?? 0)} left`;
+  const tone =
+    t.state === "overdue"
+      ? "font-medium text-status-fail-text"
+      : t.state === "due_soon"
+        ? "text-status-warning-text"
+        : t.state === "done"
+          ? "text-status-pass-text"
+          : "text-zinc-500";
+  return (
+    <div className={`text-xs ${tone}`}>
+      {label}: {text}
+    </div>
+  );
 }

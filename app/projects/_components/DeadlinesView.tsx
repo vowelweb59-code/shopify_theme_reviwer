@@ -6,8 +6,8 @@ import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { ProjectStatusPill } from "@/app/projects/_components/ProjectStatusPill";
 import { PROJECT_STATUS_LABELS, PROJECT_STATUSES, PROJECT_TYPE_LABELS, type ProjectStatus, type ProjectType } from "@/lib/projects/constants";
-import type { DeadlineInfo } from "@/lib/projects/deadlines";
-import { day, TimingLabel } from "@/app/projects/_components/deadlineFormat";
+import { stageTiming, type DeadlineInfo } from "@/lib/projects/deadlines";
+import { day, StageLine, TimingLabel } from "@/app/projects/_components/deadlineFormat";
 
 type Row = DeadlineInfo & {
   _id: string;
@@ -245,7 +245,36 @@ export function DeadlinesView() {
       ),
       sortValue: (r) => r.developmentDeadline ?? "~",
     },
-    { key: "state", header: "Timing", render: (r) => <TimingLabel r={r} />, sortValue: (r) => r.daysLeft ?? 99999 },
+    {
+      key: "state",
+      header: "Timing",
+      render: (r) => (
+        <div>
+          <TimingLabel r={r} />
+          <StageLine
+            label="Design"
+            t={stageTiming({
+              stage: "design",
+              deadline: r.designDeadline,
+              status: r.status,
+              developmentStarted: !!r.developmentStart,
+              today: data?.today ?? "",
+            })}
+          />
+          <StageLine
+            label="Development"
+            t={stageTiming({
+              stage: "development",
+              deadline: r.developmentDeadline,
+              status: r.status,
+              developmentStarted: !!r.developmentStart,
+              today: data?.today ?? "",
+            })}
+          />
+        </div>
+      ),
+      sortValue: (r) => r.daysLeft ?? 99999,
+    },
   ];
 
   return (

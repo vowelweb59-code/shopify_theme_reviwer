@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlineInfo } from "./deadlines";
+import { deadlineInfo, stageTiming } from "./deadlines";
 
 const today = "2026-10-29";
 
@@ -43,5 +43,24 @@ describe("deadlineInfo", () => {
 
   it("has no deadline for an open project that was never given one", () => {
     expect(deadlineInfo({ status: "planning", deadline: null, lastReportOn: "2026-10-25", today })).toMatchObject({ date: null, state: "no_deadline" });
+  });
+});
+
+describe("stageTiming", () => {
+  const base = { stage: "design" as const, deadline: "2026-10-25", status: "under_designing" as const, developmentStarted: false, today };
+  it("is overdue, due soon or on track while the stage is running", () => {
+    expect(stageTiming(base)).toEqual({ state: "overdue", daysLeft: -4 });
+    expect(stageTiming({ ...base, deadline: "2026-11-02" })).toEqual({ state: "due_soon", daysLeft: 4 });
+    expect(stageTiming({ ...base, deadline: "2026-12-29" }).state).toBe("on_track");
+  });
+  it("is done once the project has moved past the stage", () => {
+    expect(stageTiming({ ...base, status: "under_development" }).state).toBe("done");
+    expect(stageTiming({ ...base, developmentStarted: true }).state).toBe("done");
+    expect(stageTiming({ ...base, stage: "development", status: "under_development" }).state).toBe("overdue");
+    expect(stageTiming({ ...base, stage: "development", status: "theme_uploaded" }).state).toBe("done");
+  });
+  it("has nothing without a deadline or for a rejected project", () => {
+    expect(stageTiming({ ...base, deadline: null }).state).toBe("none");
+    expect(stageTiming({ ...base, status: "rejected" }).state).toBe("none");
   });
 });
