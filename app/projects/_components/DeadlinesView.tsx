@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { ProjectStatusPill } from "@/app/projects/_components/ProjectStatusPill";
-import { PROJECT_TYPE_LABELS, type ProjectStatus, type ProjectType } from "@/lib/projects/constants";
+import { PROJECT_STATUS_LABELS, PROJECT_STATUSES, PROJECT_TYPE_LABELS, type ProjectStatus, type ProjectType } from "@/lib/projects/constants";
 import type { DeadlineInfo } from "@/lib/projects/deadlines";
 import { day, TimingLabel } from "@/app/projects/_components/deadlineFormat";
 
@@ -45,10 +45,18 @@ export function DeadlinesView() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   async function saveDeadline(id: string, deadline: string) {
+    return patchProject(id, { deadline }, "Couldn't save the deadline.");
+  }
+
+  async function saveStatus(id: string, status: ProjectStatus) {
+    return patchProject(id, { status }, "Couldn't save the status.");
+  }
+
+  async function patchProject(id: string, body: Record<string, string>, fallback: string) {
     setSaveError(null);
     try {
-      const res = await fetch(`/api/projects/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deadline }) });
-      if (!res.ok) setSaveError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn't save the deadline.");
+      const res = await fetch(`/api/projects/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) setSaveError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? fallback);
     } catch {
       setSaveError("Lost connection to the server. Try again.");
     }
@@ -90,7 +98,33 @@ export function DeadlinesView() {
       ),
       sortValue: (r) => r.name.toLowerCase(),
     },
-    { key: "status", header: "Status", render: (r) => (r.status ? <ProjectStatusPill status={r.status} /> : dash), sortValue: (r) => r.status ?? "" },
+    {
+      key: "status",
+      header: "Status",
+      // Editable here (owner 2026-12-03); a Theme Update has no status. A rejection's stage / type / date are still set on the project's page.
+      render: (r) =>
+        r.status ? (
+          <div className="flex flex-col items-start gap-1">
+            <ProjectStatusPill status={r.status} />
+            <select
+              aria-label={`Status of ${r.name}`}
+              className={INPUT}
+              value={r.status}
+              key={r.status}
+              onChange={(e) => e.target.value !== r.status && saveStatus(r._id, e.target.value as ProjectStatus)}
+            >
+              {PROJECT_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {PROJECT_STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          dash
+        ),
+      sortValue: (r) => r.status ?? "",
+    },
     {
       key: "deadline",
       header: "Deadline",
