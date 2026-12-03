@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Theme } from "@/models/theme";
+import { Project } from "@/models/project";
 import { ThemeVersion } from "@/models/theme-version";
 import { AuditRun } from "@/models/audit-run";
 import { EnhancementPoint } from "@/models/enhancement-point";
@@ -28,7 +29,9 @@ export async function GET(request: Request) {
   // ?unreleased=1 also lists the themes that are not on the Theme Store (yet): themes under development, whose Theme Store
   // readiness the owner wants to check before they are submitted.
   const unreleased = new URL(request.url).searchParams.get("unreleased") === "1";
-  const themes = await Theme.find(unreleased ? {} : { themeStoreLive: { $ne: false } })
+  // A theme whose build project is Rejected is closed (owner 2026-12-03): it is not listed under Under development.
+  const rejectedIds = unreleased ? await Project.distinct("themeId", { type: "theme_development", status: "rejected" }) : [];
+  const themes = await Theme.find(unreleased ? { _id: { $nin: rejectedIds } } : { themeStoreLive: { $ne: false } })
     .sort({ name: 1 })
     .lean();
   const themeIds = themes.map((t) => t._id);
