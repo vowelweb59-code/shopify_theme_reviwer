@@ -35,6 +35,7 @@ const saleRecordSchema = new Schema(
 saleRecordSchema.index({ dedupeKey: 1 }, { unique: true });
 saleRecordSchema.index({ themeId: 1, month: 1 });
 saleRecordSchema.index({ shopDomain: 1 });
+saleRecordSchema.index({ themeId: 1, shopDomain: 1, soldAt: -1 });
 
 export type SaleRecordDoc = InferSchemaType<typeof saleRecordSchema>;
 

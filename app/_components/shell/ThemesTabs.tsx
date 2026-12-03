@@ -7,7 +7,7 @@ import { Tabs } from "@/app/_components/ui/Tabs";
 // this tab bar sits on top of each of them. A theme's or a project's own page (/themes/<id>, /projects/<id>) has no bar.
 const TABS = [
   { href: "/themes", label: "Themes", hint: "Audit and compare your themes, and the audit rules" },
-  { href: "/projects", label: "Product Team", hint: "Theme projects, deadlines, the team, current work and attendance" },
+  { href: "/projects", label: "Product Team", hint: "Theme projects, deadlines, the team and current work" },
   { href: "/reviews", label: "Reviews", hint: "Every customer per theme, with or without a Theme Store review" },
   { href: "/sales", label: "Sales", hint: "Theme sales next to GA4 Try Theme clicks and installs" },
   { href: "/analytics", label: "Analytics", hint: "GA4 traffic, installs and geography per theme" },

@@ -86,6 +86,20 @@ export function ResponsiveTable<T>({
     setPage(0);
   }
 
+  // A clickable row can also be opened from the keyboard (Enter or Space on the row itself, not on a control inside it).
+  const rowKeys = (row: T) =>
+    onRowClick
+      ? {
+          tabIndex: 0,
+          onKeyDown: (e: React.KeyboardEvent) => {
+            if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              onRowClick(row);
+            }
+          },
+        }
+      : {};
+
   if (rows.length === 0) {
     return <p className="text-sm text-zinc-500">{emptyMessage ?? "Nothing to show."}</p>;
   }
@@ -97,7 +111,12 @@ export function ResponsiveTable<T>({
           <thead className={`border-b border-border-subtle text-xs uppercase ${theadClassName ?? "bg-surface-muted text-zinc-500"}`}>
             <tr>
               {columns.map((c) => (
-                <th key={c.key} className={`${compact ? "px-2.5 py-2" : "px-4 py-3"} font-medium ${c.className ?? ""}`}>
+                <th
+                  key={c.key}
+                  scope="col"
+                  aria-sort={c.sortValue ? (sortKey === c.key ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
+                  className={`${compact ? "px-2.5 py-2" : "px-4 py-3"} font-medium ${c.className ?? ""}`}
+                >
                   {c.sortValue ? (
                     <button
                       type="button"
@@ -120,6 +139,7 @@ export function ResponsiveTable<T>({
               <tr
                 key={rowKey(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
+                {...rowKeys(row)}
                 className={`border-b border-border-subtle last:border-0 ${
                   onRowClick ? "cursor-pointer hover:bg-black/[.02] dark:hover:bg-white/[.03]" : ""
                 } ${rowClassName?.(row) ?? ""}`}
@@ -140,6 +160,7 @@ export function ResponsiveTable<T>({
           <div
             key={rowKey(row)}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
+            {...rowKeys(row)}
             className={`rounded-lg border border-border-subtle p-4 ${onRowClick ? "cursor-pointer" : ""} ${rowClassName?.(row) ?? ""}`}
           >
             {columns.map((c) => (

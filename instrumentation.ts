@@ -25,7 +25,6 @@ export async function register() {
       ["partners", async () => (await import("./lib/partners/scheduler")).startPartnerScheduler()],
       ["chat-sync", async () => (await import("./lib/chat/scheduler")).startChatSyncScheduler()],
       ["service-chat-sync", async () => (await import("./lib/service/chat/scheduler")).startServiceChatScheduler()],
-      ["attendance-sync", async () => (await import("./lib/attendance/scheduler")).startAttendanceScheduler()],
       ["sales-sheets", async () => (await import("./lib/sales/scheduler")).startSalesSheetScheduler()],
       ["ga4-sync", async () => (await import("./lib/analytics/sync/scheduler")).startGa4SyncScheduler()],
     ];

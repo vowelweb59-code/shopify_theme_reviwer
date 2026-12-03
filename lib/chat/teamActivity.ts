@@ -18,12 +18,20 @@ export function isTracked(m: { name: string; designation: string }): boolean {
   return !/product\s*manager/i.test(m.designation) && !HIDDEN_NAMES.has(m.name.trim().toLowerCase());
 }
 
-export async function listTrackedMembers(): Promise<TrackedMember[]> {
-  const members = await TeamMember.find({ inactive: { $ne: true } })
-    .select("name designation")
+/**
+ * Who Current Work tracks on a day: the Shopify theme team (not inactive, not left, not in another department). For a past month's grid pass
+ * the month's first day: someone who left during or after it is still listed (their days after `leftOn` show as not expected).
+ */
+export async function listTrackedMembers(monthStart?: string): Promise<(TrackedMember & { leftOn?: string | null })[]> {
+  const members = await TeamMember.find({ department: { $ne: "WordPress" } })
+    .select("name designation inactive leftOn")
     .sort({ name: 1 })
-    .lean<TrackedMember[]>();
-  return members.filter(isTracked);
+    .lean<(TrackedMember & { inactive?: boolean; leftOn?: Date | null })[]>();
+  const today = todayInIst();
+  const asOf = monthStart ?? today;
+  return members
+    .filter((m) => !m.inactive && (!m.leftOn || dayKey(m.leftOn) >= asOf || (!monthStart && today <= dayKey(m.leftOn))) && isTracked(m))
+    .map((m) => ({ _id: m._id, name: m.name, designation: m.designation, leftOn: m.leftOn ? dayKey(m.leftOn) : null }));
 }
 
 export type DayCell = { status: "reported"; minutes: number } | { status: "missed" } | { status: "none" };
@@ -41,7 +49,7 @@ export async function missedReportsForMonth(month: string): Promise<MissedGrid> 
   const today = todayInIst();
 
   const [members, monthReports, spans] = await Promise.all([
-    listTrackedMembers(),
+    listTrackedMembers(`${month}-01`),
     ChatReport.find({ date: { $gte: start, $lt: end } })
       .select("memberId date minutes")
       .lean<{ memberId: unknown; date: Date; minutes: number }[]>(),
@@ -68,7 +76,7 @@ export async function missedReportsForMonth(month: string): Promise<MissedGrid> 
       const minutes = minutesBy.get(`${id}|${d}`);
       if (minutes !== undefined) return { status: "reported", minutes };
       // Not expected before their first report, or after the last one once they have gone quiet.
-      if (!own || d < own.first || (inactive && d > own.last)) return { status: "none" };
+      if (!own || d < own.first || (inactive && d > own.last) || (m.leftOn && d > m.leftOn)) return { status: "none" };
       return { status: "missed" };
     });
     return {

@@ -69,7 +69,7 @@ export async function exchangeServiceChatCode(code: string, client = serviceChat
   return { googleAccountId: payload.sub, email: payload.email, refreshToken: tokens.refresh_token ?? null, scopes };
 }
 
-// A read asks for a token several times (the sync, the attendance sync, the member list); Google's tokens last an hour, so one is
+// A read asks for a token several times (the sync, the member list); Google's tokens last an hour, so one is
 // reused until a minute before it expires, as the theme side does. Keyed by the refresh token, so reconnecting never reuses one.
 const TOKEN_MARGIN_MS = 60_000;
 const tokenCache = new Map<string, { token: string; expiresAt: number }>();
@@ -171,6 +171,5 @@ export async function listServiceSpaces(refreshToken: string): Promise<ChatSpace
   throw new Error("Chat returned too many pages of spaces; stopping");
 }
 
-// Shared with the attendance page (lib/attendance/chat.ts), which reads its own space through this same connection.
 export const serviceChatToken = accessToken;
 export const serviceChatGet = getJson;

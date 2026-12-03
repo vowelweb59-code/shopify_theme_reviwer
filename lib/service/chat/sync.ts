@@ -28,7 +28,7 @@ export const SERVICE_CHAT_REVOKED_MESSAGE = "Google access was removed or expire
 /**
  * Google answers `invalid_grant` when the connected account's refresh token is dead (access removed, password change, expiry).
  * Retrying every 15 minutes can never succeed, so mark the connection revoked (the schedulers skip it) and return the message
- * to show. Returns null for any other error. Used by the service sync and the attendance sync, which share this connection.
+ * to show. Returns null for any other error. Used by the service sync.
  */
 export async function noteIfGoogleAccessLost(err: unknown): Promise<string | null> {
   if (googleErrorCode(err) !== "invalid_grant") return null;

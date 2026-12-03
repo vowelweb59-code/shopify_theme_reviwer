@@ -21,7 +21,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ the
     return NextResponse.json({ error: "Theme not found." }, { status: 404 });
   }
 
-  const formData = await request.formData();
+  const formData = await request.formData().catch(() => null);
+  if (!formData) return NextResponse.json({ error: "A multipart form is required." }, { status: 400 });
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "A theme ZIP file is required." }, { status: 400 });

@@ -4,7 +4,7 @@
 // database into these inputs.
 
 import { memberRating, NO_SCORE_STATUSES } from "./score";
-/** 8 h 30 a day, Monday to Friday (Saturday is optional, see attendance): a member's weekly availability. */
+/** 8 h 30 a day, Monday to Friday (Saturday is optional): a member's weekly availability. */
 export const WEEKLY_CAPACITY_MINUTES = 8.5 * 5 * 60;
 /** Fixed-price work with no hourly rate is valued at the standard $15 an hour, as the Revenue tab does. */
 export const STANDARD_RATE_CENTS = 1500;

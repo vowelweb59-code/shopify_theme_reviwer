@@ -26,8 +26,7 @@ export async function GET() {
     TeamMember.find().select("name designation").lean(),
     TimeEntry.aggregate([{ $group: { _id: "$projectId", totalHours: { $sum: "$hours" } } }]),
   ]);
-  const totals = await loadProjectTotals(projects);
-  const costs = await loadProjectCosts(projects);
+  const [totals, costs] = await Promise.all([loadProjectTotals(projects), loadProjectCosts(projects)]);
   const themeName = new Map(themes.map((t) => [String(t._id), t.name as string]));
   const memberById = new Map(members.map((m) => [String(m._id), m]));
   const hoursById = new Map<string, number>(hours.map((h) => [String(h._id), Math.round(h.totalHours * 100) / 100]));

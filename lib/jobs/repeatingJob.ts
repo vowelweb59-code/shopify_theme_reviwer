@@ -1,6 +1,6 @@
 // A job that runs once at boot (after `firstDelayMs`, 0 = at once) and then again `intervalMs` after each run ends (so runs never overlap in this process).
 // State lives on globalThis under `key`, so a dev-server hot reload doesn't start a second loop. A run that throws is logged
-// and the loop carries on. Used by the Chat and attendance syncs, which each had their own copy of this.
+// and the loop carries on. Used by the Chat syncs, which each had their own copy of this.
 
 type LoopState = { timer: ReturnType<typeof setTimeout> | null; started: boolean; running: boolean };
 const g = globalThis as typeof globalThis & { _repeatingJobs?: Map<string, LoopState> };

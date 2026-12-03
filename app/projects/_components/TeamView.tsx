@@ -18,6 +18,8 @@ type Member = {
   designation: string;
   updatesAndPresetsOnly?: boolean;
   inactive?: boolean;
+  department?: "Shopify" | "WordPress";
+  leftOn?: string | null;
   monthlySalary?: number | null;
   payModel?: "salary" | "per_live";
   perLiveTheme?: number | null;
@@ -65,6 +67,8 @@ function MemberModal({
   const [designation, setDesignation] = useState(member?.designation ?? "");
   const [updatesOnly, setUpdatesOnly] = useState(member?.updatesAndPresetsOnly ?? false);
   const [inactive, setInactive] = useState(member?.inactive ?? false);
+  const [department, setDepartment] = useState<"Shopify" | "WordPress">(member?.department ?? "Shopify");
+  const [leftOn, setLeftOn] = useState(member?.leftOn ? member.leftOn.slice(0, 10) : "");
   const [salary, setSalary] = useState(member?.monthlySalary != null ? String(member.monthlySalary) : "");
   const [payModel, setPayModel] = useState<"salary" | "per_live">(member?.payModel ?? "salary");
   const [perTheme, setPerTheme] = useState(member?.perLiveTheme != null ? String(member.perLiveTheme) : "");
@@ -86,6 +90,8 @@ function MemberModal({
           designation,
           updatesAndPresetsOnly: updatesOnly,
           inactive,
+          department,
+          leftOn: leftOn || null,
           monthlySalary: salary.trim() === "" ? null : salary,
           payModel,
           perLiveTheme: perTheme.trim() === "" ? null : perTheme,
@@ -202,6 +208,33 @@ function MemberModal({
             </span>
           </span>
         </label>
+        <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
+          Department
+          <select
+            className="rounded-md border border-border-subtle bg-transparent px-2 py-1.5 text-sm"
+            value={department}
+            onChange={(e) => setDepartment(e.target.value as "Shopify" | "WordPress")}
+          >
+            <option value="Shopify">Shopify (theme team)</option>
+            <option value="WordPress">WordPress</option>
+          </select>
+          <span className="text-xs text-zinc-500">
+            A WordPress member leaves Current Work, the project pickers, automatic assignment and the designer / developer names on Deadlines. Past reports
+            stay.
+          </span>
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
+          Left on
+          <input
+            type="date"
+            className="w-44 rounded-md border border-border-subtle bg-transparent px-2 py-1.5 text-sm"
+            value={leftOn}
+            onChange={(e) => setLeftOn(e.target.value)}
+          />
+          <span className="text-xs text-zinc-500">
+            Their last day (the day of their last report): they stay on the team through it and drop out from the next day. Leave empty if they are still here.
+          </span>
+        </label>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} className="mt-1" />
           <span className="text-zinc-700 dark:text-zinc-300">
@@ -273,6 +306,8 @@ export function TeamView() {
         <span className="font-medium text-zinc-900 dark:text-zinc-100">
           {m.name}
           {m.inactive && <span className="ml-2 text-xs font-normal text-zinc-500">inactive</span>}
+          {m.department === "WordPress" && <span className="ml-2 text-xs font-normal text-zinc-500">WordPress</span>}
+          {m.leftOn && <span className="ml-2 text-xs font-normal text-zinc-500">left {m.leftOn.slice(0, 10)}</span>}
         </span>
       ),
     },

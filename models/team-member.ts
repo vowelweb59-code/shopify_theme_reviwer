@@ -23,6 +23,11 @@ const teamMemberSchema = new Schema(
     // Left the team (owner, 2026-11-13: kept instead of deleted so their project and round history stays). Hidden on the Team page
     // and out of the project pickers, Current Work and automatic project assignment; their past reports and rounds still name them.
     inactive: { type: Boolean, default: false },
+    // Department (owner 2026-12-03): "Shopify" (the theme team, also when missing) or "WordPress". A WordPress member is out of Current Work, the
+    // project pickers, automatic assignment and the stage names on Deadlines (lib/projects/teamStatus.ts); past reports stay.
+    department: { type: String, enum: ["Shopify", "WordPress"], default: "Shopify" },
+    // The day they left (UTC midnight): in the team through that day, out from the next (owner 2026-12-03: Arti on her last report day, Payal on 1 Nov).
+    leftOn: { type: Date, default: null },
     // Other spellings of the name that show up as the poster in Google Chat ("Aaqib Iqbal" for "Aaquib Iqbal").
     aliases: { type: [String], default: () => [] },
   },

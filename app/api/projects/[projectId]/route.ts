@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { isInShopifyTeam } from "@/lib/projects/teamStatus";
+import { todayInIst } from "@/lib/chat/teamActivity";
 import { invalidIdResponse, isValidObjectId } from "@/lib/api/validation";
 import { recordAdminAudit } from "@/lib/api/adminAudit";
 import { connectToDatabase } from "@/lib/db/connect";
@@ -23,7 +25,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
 
   const [theme, team] = await Promise.all([
     Theme.findById(project.themeId).select("name").lean(),
-    TeamMember.find().select("name designation email inactive").sort({ name: 1 }).lean(),
+    TeamMember.find().select("name designation email inactive department leftOn").sort({ name: 1 }).lean(),
   ]);
   const teamById = new Map(team.map((m) => [String(m._id), m]));
 
@@ -39,7 +41,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
     },
     theme,
     // The picker offers only current people; everyone (inactive included) still resolves on the project and its rounds above.
-    team: team.filter((m) => !m.inactive),
+    team: team.filter((m) => isInShopifyTeam(m, todayInIst())),
   });
 }
 

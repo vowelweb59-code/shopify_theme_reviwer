@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { isInShopifyTeam } from "@/lib/projects/teamStatus";
+import { todayInIst } from "@/lib/chat/teamActivity";
 import { ChatReport } from "@/models/chat-report";
 import { TeamMember } from "@/models/team-member";
 import { Project } from "@/models/project";
@@ -117,7 +119,7 @@ type Context = {
 async function loadContext(): Promise<Context> {
   const [themes, members, updateProjects, buildProjects] = await Promise.all([
     Theme.find().select("name themeStorePresets demoStorePresets").lean(),
-    TeamMember.find().select("name aliases updatesAndPresetsOnly designation inactive").lean(),
+    TeamMember.find().select("name aliases updatesAndPresetsOnly designation inactive department leftOn").lean(),
     Project.find({ type: "theme_update" }).select("themeId members").lean(),
     // Projects saved before types existed have no type and are Theme Design & Development.
     Project.find({ type: { $in: ["theme_development", "preset_development", null] }, status: { $ne: "live" } })
@@ -148,7 +150,7 @@ async function loadContext(): Promise<Context> {
     })),
     memberRefs: members.map((m) => ({ id: String(m._id), name: m.name as string, aliases: (m.aliases ?? []) as string[] })),
     updatesOnly: new Set(members.filter((m) => m.updatesAndPresetsOnly).map((m) => String(m._id))),
-    managers: new Set(members.filter((m) => /manager/i.test(String(m.designation ?? "")) || m.inactive).map((m) => String(m._id))),
+    managers: new Set(members.filter((m) => /manager/i.test(String(m.designation ?? "")) || !isInShopifyTeam(m, todayInIst())).map((m) => String(m._id))),
     updateByTheme,
     presetDev,
     devProjectsByTheme,

@@ -9,7 +9,17 @@
 import { connectToDatabase } from "../lib/db/connect";
 
 const apply = process.argv.includes("--apply");
-const COLLECTIONS = ["shopifyapps", "shopifyappcategories", "shopifyappfeatures", "adsconnections", "service_audit_log", "admin_audit_log"];
+const COLLECTIONS = [
+  "shopifyapps",
+  "shopifyappcategories",
+  "shopifyappfeatures",
+  "adsconnections",
+  "service_audit_log",
+  "admin_audit_log",
+  // The Attendance feature removed on 2026-12-03 (owner): the stored leave announcements and the sync marks.
+  "attendancemessages",
+  "attendancesyncs",
+];
 
 async function main() {
   const mongoose = await connectToDatabase();

@@ -111,7 +111,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await connectToDatabase();
 
-  const formData = await request.formData();
+  const formData = await request.formData().catch(() => null);
+  if (!formData) return NextResponse.json({ error: "A multipart form is required." }, { status: 400 });
   const themeName = formData.get("themeName")?.toString().trim();
   const file = formData.get("file");
 

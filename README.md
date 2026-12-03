@@ -16,7 +16,6 @@ The core audit pipeline is fully deterministic: **no AI API, no embeddings, no v
 | Demo-store tracker, Theme Store data | `/demo-store` |
 | Page speed, insights, maintenance | `/page-speed`, `/insights`, `/maintenance` |
 | Service team (hours from TIMER STATUS, projects, review) | `/service` |
-| Attendance (leave announcements vs reports) | `/attendance` |
 
 ## Stack
 

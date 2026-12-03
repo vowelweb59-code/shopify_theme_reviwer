@@ -33,7 +33,8 @@ export type TabResult = {
 // Rows already imported are skipped; new stores get checked for their
 // preset in the background.
 export async function POST(request: Request) {
-  const form = await request.formData();
+  const form = await request.formData().catch(() => null);
+  if (!form) return NextResponse.json({ error: "A multipart form is required." }, { status: 400 });
   const themeId = form.get("themeId")?.toString() || "";
   const file = form.get("file");
   const monthField = form.get("month")?.toString() || "";

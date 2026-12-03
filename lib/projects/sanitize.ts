@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { DEPARTMENTS, type Department } from "./teamStatus";
 import {
   MAX_DESCRIPTION,
   MAX_DURATION_DAYS,
@@ -36,7 +37,15 @@ function text(raw: unknown, label: string, max: number, required: boolean): Resu
   return { ok: true, value };
 }
 
-type Pay = { inactive?: boolean; monthlySalary?: number | null; payModel?: "salary" | "per_live"; perLiveTheme?: number | null; perLivePreset?: number | null };
+type Pay = {
+  inactive?: boolean;
+  department?: Department;
+  leftOn?: Date | null;
+  monthlySalary?: number | null;
+  payModel?: "salary" | "per_live";
+  perLiveTheme?: number | null;
+  perLivePreset?: number | null;
+};
 
 export function parseTeamMemberInput(
   body: Record<string, unknown>
@@ -67,6 +76,15 @@ export function parseTeamMemberInput(
     }
   }
   if (typeof body.inactive === "boolean") salary.inactive = body.inactive;
+  if ("department" in body) {
+    if (!DEPARTMENTS.includes(body.department as Department)) return { ok: false, error: "Department must be Shopify or WordPress." };
+    salary.department = body.department as Department;
+  }
+  if ("leftOn" in body) {
+    const left = parseDateOnly(body.leftOn, "Left on");
+    if (!left.ok) return left;
+    salary.leftOn = left.value;
+  }
   if ("payModel" in body) {
     if (body.payModel !== "salary" && body.payModel !== "per_live") return { ok: false, error: "Pay type must be salary or per live." };
     salary.payModel = body.payModel;

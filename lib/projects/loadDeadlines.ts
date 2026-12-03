@@ -9,6 +9,7 @@ import { Project } from "@/models/project";
 import { TeamMember } from "@/models/team-member";
 import { Theme } from "@/models/theme";
 import { roleStarts } from "@/lib/projects/roleStarts";
+import { isInShopifyTeam } from "@/lib/projects/teamStatus";
 
 /**
  * (Shared by GET /api/deadlines and GET /api/projects/[id]/deadline.)
@@ -52,9 +53,10 @@ export async function loadDeadlines() {
   for (const r of reporterRows) memberIds.add(String(r._id.memberId));
   for (const p of projects) for (const m of (p.members ?? []) as { memberId: unknown }[]) memberIds.add(String(m.memberId));
   const teamRows = await TeamMember.find({ _id: { $in: [...memberIds] } })
-    .select("name designation")
-    .lean<{ _id: unknown; name: string; designation?: string | null }[]>();
+    .select("name designation inactive department leftOn")
+    .lean<{ _id: unknown; name: string; designation?: string | null; inactive?: boolean; department?: string; leftOn?: Date | null }[]>();
   const people = new Map(teamRows.map((t) => [String(t._id), { name: t.name, designation: t.designation ?? null }]));
+  const currentIds = new Set(teamRows.filter((t) => isInShopifyTeam(t, todayInIst())).map((t) => String(t._id)));
   const reportersOf = new Map<string, { name: string; designation: string | null; firstOn: string }[]>();
   for (const r of reporterRows) {
     const person = people.get(String(r._id.memberId));
@@ -105,6 +107,7 @@ export async function loadDeadlines() {
     const roles = roleStarts(
       reportersOf.get(type === "preset_development" ? `preset:${String(p._id)}` : `theme:${String(p.themeId)}`) ?? [],
       ((p.members ?? []) as { memberId: unknown }[])
+        .filter((m) => currentIds.has(String(m.memberId)))
         .map((m) => people.get(String(m.memberId)))
         .filter((x): x is { name: string; designation: string | null } => !!x)
     );

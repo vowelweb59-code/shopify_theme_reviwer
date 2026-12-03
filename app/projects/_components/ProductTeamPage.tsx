@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, FolderKanban, Plus } from "lucide-react";
-import { AttendanceTab } from "@/app/projects/_components/AttendanceTab";
 import { CurrentWorkView } from "@/app/projects/_components/CurrentWorkView";
 import { TeamView } from "@/app/projects/_components/TeamView";
 import { DeadlinesView } from "@/app/projects/_components/DeadlinesView";
@@ -205,17 +204,16 @@ function NewProjectModal({
   );
 }
 
-type View = "projects" | "deadlines" | "team" | "current-work" | "attendance";
+type View = "projects" | "deadlines" | "team" | "current-work";
 const VIEWS: ReadonlyArray<readonly [View, string, string]> = [
   ["projects", "Projects", "Theme builds, theme updates and presets, each with its own team."],
   ["deadlines", "Deadlines", "When each project is due and how far it is over its average time."],
   ["team", "Team", "The Product Team members, their roles and pay."],
   ["current-work", "Current Work", "What each member is working on today, from their latest report."],
-  ["attendance", "Attendance", "Who reported or took leave each working day; days with neither are flagged."],
 ];
 
-/** The Product Team page: projects, deadlines, the team, what each person is working on and their attendance (owner 2026-11-30). */
-export function ProductTeamPage({ initialView, initialMonth }: { initialView: View; initialMonth: string }) {
+/** The Product Team page: projects, deadlines, the team and what each person is working on (owner 2026-11-30; attendance removed 2026-12-03). */
+export function ProductTeamPage({ initialView }: { initialView: View }) {
   const router = useRouter();
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [themes, setThemes] = useState<{ _id: string; name: string }[]>([]);
@@ -438,7 +436,6 @@ export function ProductTeamPage({ initialView, initialMonth }: { initialView: Vi
       {view === "deadlines" && <DeadlinesView />}
       {view === "team" && <TeamView />}
       {view === "current-work" && <CurrentWorkView />}
-      {view === "attendance" && <AttendanceTab initialMonth={initialMonth} />}
 
       {view === "projects" && error && (
         <div className="rounded-md border border-red-300 bg-status-fail-bg px-3 py-2 text-sm text-status-fail-text dark:border-red-900/50">{error}</div>

@@ -41,6 +41,8 @@ chatReportSchema.index({ key: 1 }, { unique: true });
 chatReportSchema.index({ themeId: 1, date: -1 });
 chatReportSchema.index({ memberId: 1, date: -1 });
 chatReportSchema.index({ status: 1 });
+chatReportSchema.index({ date: -1 });
+chatReportSchema.index({ messageId: 1 }, { sparse: true });
 
 export type ChatReportDoc = InferSchemaType<typeof chatReportSchema>;
 
