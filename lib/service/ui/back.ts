@@ -15,7 +15,6 @@ export function projectHref(id: string, back: string): string {
 
 /** The name of the page "back" returns to. */
 export function backLabel(back: string | null): string {
-  if (back?.startsWith("/service/revenue")) return "Revenue";
   if (back?.startsWith("/service/performance")) return "Team performance";
   return "Projects";
 }

@@ -9,3 +9,4 @@ tsconfig.tsbuildinfo
 # Fixtures are real saved pages and files: never reformat them.
 **/__fixtures__/**
 data/**
+DECISIONS.md

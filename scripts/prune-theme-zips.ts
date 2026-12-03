@@ -24,7 +24,9 @@ async function main() {
     const { latestVersion, keep, drop } = await planZipPrune(theme._id);
     if (drop.length === 0) continue;
     const size = drop.reduce((n, z) => n + z.sizeBytes, 0);
-    console.log(`${theme.name}: keep ${latestVersion} (${keep ? mb(keep.sizeBytes) : "none"}), ${apply ? "deleting" : "would delete"} ${drop.length} ZIP(s), ${mb(size)}`);
+    console.log(
+      `${theme.name}: keep ${latestVersion} (${keep ? mb(keep.sizeBytes) : "none"}), ${apply ? "deleting" : "would delete"} ${drop.length} ZIP(s), ${mb(size)}`
+    );
     freed += size;
     removed += drop.length;
     if (apply) await pruneThemeZips(theme._id);

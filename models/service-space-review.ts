@@ -29,7 +29,9 @@ const serviceSpaceReviewSchema = new Schema(
       type: new Schema(
         {
           level: { type: String, enum: ["ok", "watch", "red"], required: true },
-          reasons: [new Schema({ text: { type: String, required: true }, tag: { type: String, default: null }, threads: { type: String, default: null } }, itemShape)],
+          reasons: [
+            new Schema({ text: { type: String, required: true }, tag: { type: String, default: null }, threads: { type: String, default: null } }, itemShape),
+          ],
         },
         itemShape
       ),

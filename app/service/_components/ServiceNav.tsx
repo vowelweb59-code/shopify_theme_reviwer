@@ -9,7 +9,6 @@ import { Tabs } from "@/app/_components/ui/Tabs";
 const VISIBLE = new Set(["/service", "/service/performance", "/service/space-scan"]);
 const ALL_TABS = [
   { href: "/service", label: "Projects", exact: true },
-  { href: "/service/revenue", label: "Revenue" },
   { href: "/service/performance", label: "Team performance" },
   { href: "/service/space-scan", label: "Live Project Chat Summary" },
   { href: "/service/projects", label: "Projects" },

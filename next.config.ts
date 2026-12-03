@@ -39,17 +39,7 @@ const nextConfig: NextConfig = {
   // runtime (source is compiled into .next; data/ is seed-only), so leave
   // it out.
   outputFileTracingExcludes: {
-    "*": [
-      "./*.{md,pdf,png,xlsx}",
-      "./app/**",
-      "./lib/**",
-      "./models/**",
-      "./scripts/**",
-      "./test/**",
-      "./data/**",
-      "./.git/**",
-      "./tsconfig.tsbuildinfo",
-    ],
+    "*": ["./*.{md,pdf,png,xlsx}", "./app/**", "./lib/**", "./models/**", "./scripts/**", "./test/**", "./data/**", "./.git/**", "./tsconfig.tsbuildinfo"],
   },
 };
 
