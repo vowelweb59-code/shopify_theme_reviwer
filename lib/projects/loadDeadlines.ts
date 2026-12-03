@@ -6,7 +6,9 @@ import { loadProjectTotals } from "@/lib/projects/loadTotals";
 import type { ProjectStatus } from "@/lib/projects/constants";
 import { ChatReport } from "@/models/chat-report";
 import { Project } from "@/models/project";
+import { TeamMember } from "@/models/team-member";
 import { Theme } from "@/models/theme";
+import { roleStarts } from "@/lib/projects/roleStarts";
 
 /**
  * (Shared by GET /api/deadlines and GET /api/projects/[id]/deadline.)
@@ -20,9 +22,9 @@ import { Theme } from "@/models/theme";
  */
 export async function loadDeadlines() {
   await connectToDatabase();
-  const [projects, themes, latest] = await Promise.all([
+  const [projects, themes, latest, reporterRows] = await Promise.all([
     Project.find({ type: { $ne: "theme_update" } })
-      .select("themeId name portal type status deadline designDays developmentDays")
+      .select("themeId name portal type status deadline designDeadline developmentDeadline designDays developmentDays members.memberId")
       .lean(),
     Theme.find().select("name").lean(),
     ChatReport.aggregate<{ _id: { kind: string; key: unknown }; date: Date; first: Date }>([
@@ -35,7 +37,33 @@ export async function loadDeadlines() {
         },
       },
     ]),
+    // Each person's first report per theme (theme work) or preset project (preset work): feeds the design / development start dates and names.
+    ChatReport.aggregate<{ _id: { kind: string; key: unknown; memberId: unknown }; first: Date }>([
+      { $match: { status: "ok", kind: { $in: ["theme", "preset"] }, memberId: { $ne: null } } },
+      {
+        $group: {
+          _id: { kind: "$kind", key: { $cond: [{ $eq: ["$kind", "theme"] }, "$themeId", "$projectId"] }, memberId: "$memberId" },
+          first: { $min: "$date" },
+        },
+      },
+    ]),
   ]);
+  const memberIds = new Set<string>();
+  for (const r of reporterRows) memberIds.add(String(r._id.memberId));
+  for (const p of projects) for (const m of (p.members ?? []) as { memberId: unknown }[]) memberIds.add(String(m.memberId));
+  const teamRows = await TeamMember.find({ _id: { $in: [...memberIds] } })
+    .select("name designation")
+    .lean<{ _id: unknown; name: string; designation?: string | null }[]>();
+  const people = new Map(teamRows.map((t) => [String(t._id), { name: t.name, designation: t.designation ?? null }]));
+  const reportersOf = new Map<string, { name: string; designation: string | null; firstOn: string }[]>();
+  for (const r of reporterRows) {
+    const person = people.get(String(r._id.memberId));
+    if (!r._id.key || !person) continue;
+    const k = `${r._id.kind}:${String(r._id.key)}`;
+    const list = reportersOf.get(k) ?? [];
+    list.push({ ...person, firstOn: dayKey(r.first) });
+    reportersOf.set(k, list);
+  }
   const themeName = new Map(themes.map((t) => [String(t._id), t.name as string]));
   const lastReport = new Map(latest.filter((l) => l._id.key).map((l) => [`${l._id.kind}:${String(l._id.key)}`, dayKey(l.date)]));
   const firstReport = new Map(latest.filter((l) => l._id.key).map((l) => [`${l._id.kind}:${String(l._id.key)}`, dayKey(l.first)]));
@@ -63,7 +91,19 @@ export async function loadDeadlines() {
     const averageDeadline = !rejected && benchmark && startedOn ? addWorkingDays(startedOn, benchmark.days) : null;
     const handDeadline = p.deadline ? dayKey(p.deadline) : null;
     const effectiveDeadline = handDeadline ?? averageDeadline;
+    const roles = roleStarts(
+      reportersOf.get(type === "preset_development" ? `preset:${String(p._id)}` : `theme:${String(p.themeId)}`) ?? [],
+      ((p.members ?? []) as { memberId: unknown }[])
+        .map((m) => people.get(String(m.memberId)))
+        .filter((x): x is { name: string; designation: string | null } => !!x)
+    );
     return {
+      designStart: roles.designStart,
+      developmentStart: roles.developmentStart,
+      designers: roles.designers,
+      developers: roles.developers,
+      designDeadline: p.designDeadline ? dayKey(p.designDeadline) : null,
+      developmentDeadline: p.developmentDeadline ? dayKey(p.developmentDeadline) : null,
       _id: String(p._id),
       name: p.name as string,
       themeName: themeName.get(String(p.themeId)) ?? null,

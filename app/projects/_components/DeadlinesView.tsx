@@ -19,6 +19,12 @@ type Row = DeadlineInfo & {
   deadline: string | null;
   lastReportOn: string | null;
   startedOn: string | null;
+  designStart: string | null;
+  developmentStart: string | null;
+  designers: string[];
+  developers: string[];
+  designDeadline: string | null;
+  developmentDeadline: string | null;
   /** Average working days of the finished projects of this type, how many that is, the days this project has used, and the excess. */
   budgetDays: number | null;
   budgetSample: number | null;
@@ -177,6 +183,67 @@ export function DeadlinesView() {
           </div>
         ),
       sortValue: (r) => r.extraDays ?? -1,
+    },
+    // Stage columns (owner 2026-12-03): start = first report of a designer / developer, names = who reported or is assigned in that role,
+    // stage deadlines are set by hand here.
+    {
+      key: "designStart",
+      header: "Design start",
+      render: (r) => (r.designStart ? <span className="tabular-nums">{day(r.designStart)}</span> : dash),
+      sortValue: (r) => r.designStart ?? "~",
+    },
+    {
+      key: "developmentStart",
+      header: "Development start",
+      render: (r) => (r.developmentStart ? <span className="tabular-nums">{day(r.developmentStart)}</span> : dash),
+      sortValue: (r) => r.developmentStart ?? "~",
+    },
+    {
+      key: "designers",
+      header: "Designer",
+      render: (r) => (r.designers.length ? r.designers.join(", ") : dash),
+      sortValue: (r) => r.designers.join(", ").toLowerCase(),
+    },
+    {
+      key: "developers",
+      header: "Developer",
+      render: (r) => (r.developers.length ? r.developers.join(", ") : dash),
+      sortValue: (r) => r.developers.join(", ").toLowerCase(),
+    },
+    {
+      key: "designDeadline",
+      header: "Design deadline",
+      render: (r) => (
+        <input
+          type="date"
+          aria-label={`Design deadline for ${r.name}`}
+          className={INPUT}
+          defaultValue={r.designDeadline ?? ""}
+          key={r.designDeadline ?? "none"}
+          onBlur={(e) =>
+            e.target.value !== (r.designDeadline ?? "") && patchProject(r._id, { designDeadline: e.target.value }, "Couldn't save the design deadline.")
+          }
+        />
+      ),
+      sortValue: (r) => r.designDeadline ?? "~",
+    },
+    {
+      key: "developmentDeadline",
+      header: "Development deadline",
+      render: (r) => (
+        <input
+          type="date"
+          aria-label={`Development deadline for ${r.name}`}
+          className={INPUT}
+          defaultValue={r.developmentDeadline ?? ""}
+          key={r.developmentDeadline ?? "none"}
+          onBlur={(e) =>
+            e.target.value !== (r.developmentDeadline ?? "") &&
+            patchProject(r._id, { developmentDeadline: e.target.value }, "Couldn't save the development deadline.")
+          }
+        />
+      ),
+      sortValue: (r) => r.developmentDeadline ?? "~",
     },
     { key: "state", header: "Timing", render: (r) => <TimingLabel r={r} />, sortValue: (r) => r.daysLeft ?? 99999 },
   ];

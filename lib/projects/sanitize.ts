@@ -192,6 +192,8 @@ export function parseDays(raw: unknown, label: string): Result<number | null> {
 
 type ProjectFields = {
   deadline?: Date | null;
+  designDeadline?: Date | null;
+  developmentDeadline?: Date | null;
   rejectedOn?: Date | null;
   rejectionStage?: RejectionStage | null;
   rejectionType?: RejectionType | null;
@@ -230,6 +232,16 @@ export function parseProjectFields(body: Record<string, unknown>, partial: boole
     const deadline = parseDateOnly(body.deadline, "Deadline");
     if (!deadline.ok) return deadline;
     out.deadline = deadline.value;
+  }
+  if ("designDeadline" in body) {
+    const d = parseDateOnly(body.designDeadline, "Design deadline");
+    if (!d.ok) return d;
+    out.designDeadline = d.value;
+  }
+  if ("developmentDeadline" in body) {
+    const d = parseDateOnly(body.developmentDeadline, "Development deadline");
+    if (!d.ok) return d;
+    out.developmentDeadline = d.value;
   }
   if ("rejectedOn" in body) {
     const rejectedOn = parseDateOnly(body.rejectedOn, "Rejection date");

@@ -81,6 +81,9 @@ const projectSchema = new Schema(
     // When the project is due (UTC midnight of the picked day); null = not set. Once the project is
     // Live / Completed the Deadlines page shows its last report date instead (lib/projects/deadlines.ts).
     deadline: { type: Date, default: null },
+    // Due dates of the two stages, set by hand on the Deadlines page (owner 2026-12-03); null = not set.
+    designDeadline: { type: Date, default: null },
+    developmentDeadline: { type: Date, default: null },
     // Earlier submissions, oldest first; kept so rejections stay countable per member.
     rounds: { type: [roundSchema], default: () => [] },
   },
