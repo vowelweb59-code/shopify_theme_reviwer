@@ -29,7 +29,10 @@ type Row = DeadlineInfo & {
 };
 type Benchmark = { days: number; sample: number } | null;
 type Data = { today: string; benchmarks: { theme_development: Benchmark; preset_development: Benchmark }; projects: Row[] };
-type Filter = "all" | "open" | "finished" | "rejected";
+type Filter = "all" | "open" | "finished" | "uploaded_completed" | "rejected";
+
+// "Uploaded and Completed" (owner 2026-12-03): projects whose status is Theme Uploaded or Completed, by the status, not the deadline state.
+const UPLOADED_OR_COMPLETED = ["theme_uploaded", "completed"];
 
 const dash = <span className="text-zinc-400">—</span>;
 
@@ -54,7 +57,15 @@ export function DeadlinesView() {
 
   const rows = useMemo(() => {
     const all = data?.projects ?? [];
-    const shown = all.filter((r) => filter === "all" || (filter === "open" ? r.state !== "finished" && r.state !== "rejected" : r.state === filter));
+    const shown = all.filter((r) =>
+      filter === "all"
+        ? true
+        : filter === "open"
+          ? r.state !== "finished" && r.state !== "rejected"
+          : filter === "uploaded_completed"
+            ? r.status !== null && UPLOADED_OR_COMPLETED.includes(r.status)
+            : r.state === filter
+    );
     // Open work by date (overdue first, no deadline last), then what's finished, latest first.
     const rank = (r: Row) => (r.state === "finished" || r.state === "rejected" ? 2 : r.date ? 0 : 1);
     return [...shown].sort(
@@ -153,6 +164,7 @@ export function DeadlinesView() {
           <select className={INPUT} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
             <option value="open">Open projects</option>
             <option value="finished">Finished projects</option>
+            <option value="uploaded_completed">Uploaded and Completed</option>
             <option value="rejected">Rejected projects</option>
             <option value="all">All projects</option>
           </select>
