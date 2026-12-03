@@ -23,6 +23,8 @@ import { closeByLastReport, statusOnDay, type StatusStep } from "@/lib/service/p
 import { isMovedToOtherDept } from "@/lib/service/projects/dept-placement";
 import { loadProjectHealth } from "@/lib/service/api/project-health";
 import { Tabs } from "@/app/_components/ui/Tabs";
+import { loadRevenueInput } from "@/lib/service/revenue/load";
+import { revenueByProject } from "@/lib/service/revenue/by-project";
 
 export const dynamic = "force-dynamic";
 
@@ -427,6 +429,18 @@ export default async function ServiceOverviewPage({
     return r === null ? 0 : Math.round(((thisWeek.get(p._id) ?? 0) / 60) * r);
   };
   const moneyOf = (p: Row) => (showMoney ? takenCents(p) : periodCents(p)) ?? -1;
+  // Money taken in the period (owner 2026-12-03: no separate Revenue tab; "in the Projects tab, on the period filter, how much we took against
+  // our work"). The sales sheet is monthly, so it is shown for a Month period only, up to the newest month imported; a week has no sheet figure.
+  const ym = week.start.slice(0, 7);
+  const takenView = !showMoney && byMonth;
+  const salesInput = takenView ? await loadRevenueInput() : null;
+  const salesLatest = salesInput ? salesInput.taken.reduce((m, t) => (t.month > m ? t.month : m), "") : "";
+  const salesKnown = takenView && ym <= salesLatest;
+  const soldBy = new Map<string, { cents: number; has: boolean }>();
+  if (salesInput && salesKnown) for (const l of revenueByProject(salesInput, ym, ym).projects) soldBy.set(l.id, { cents: l.takenCents, has: l.hasSheetMoney });
+  const soldCents = (p: Row) => soldBy.get(p._id)?.cents ?? 0;
+  const soldTotal = projects.reduce((n, p) => n + soldCents(p), 0);
+  const workTotal = projects.reduce((n, p) => n + periodCents(p), 0);
   const ranked = [...projects].sort((x, y) => moneyOf(y) - moneyOf(x) || x.name.localeCompare(y.name));
 
   return (
@@ -559,7 +573,7 @@ export default async function ServiceOverviewPage({
           />
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`grid gap-4 sm:grid-cols-2 ${takenView ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
           <Kpi
             accent="pass"
             label="Active projects"
@@ -582,6 +596,18 @@ export default async function ServiceOverviewPage({
             value={fmtUsd(revenueWeek)}
             note={`${scopeWeek ? `of ${fmtUsd(scopeWeek)} ${unit === "week" ? "weekly" : "monthly"} scope · ${Math.round((revenueWeek / scopeWeek) * 100)}%` : "No weekly scope set"}${fixedWeekCents ? ` · fixed: ${fmtUsd(fixedWeekCents)}` : ""}`}
           />
+          {takenView && (
+            <Kpi
+              accent="pass"
+              label={`Taken · ${periodName}`}
+              value={salesKnown ? fmtUsd(soldTotal) : "—"}
+              note={
+                salesKnown
+                  ? `against ${fmtUsd(workTotal)} of work in these projects (${soldTotal - workTotal >= 0 ? "+" : "-"}${fmtUsd(Math.abs(soldTotal - workTotal))})`
+                  : `No sales data for ${periodName} yet (the sheet runs to ${salesLatest || "nothing"})`
+              }
+            />
+          )}
           <Kpi
             accent={overQuota ? "fail" : "pass"}
             label="Over limit"
@@ -601,6 +627,7 @@ export default async function ServiceOverviewPage({
               <th className={th}>Type</th>
               <th className={`${th} text-right`}>Hours</th>
               {!showMoney && <th className={`${th} text-right`}>Revenue</th>}
+              {takenView && <th className={`${th} text-right`}>Taken in {periodName}</th>}
               {showMoney && <th className={`${th} text-right`}>Review</th>}
               {showMoney && <th className={`${th} text-right`}>Taken</th>}
             </tr>
@@ -608,7 +635,7 @@ export default async function ServiceOverviewPage({
           <tbody className="divide-y divide-border-subtle">
             {projects.length === 0 && (
               <tr>
-                <td colSpan={showMoney ? 7 : 6} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={showMoney ? 7 : takenView ? 7 : 6} className="px-4 py-8 text-center text-zinc-500">
                   No projects match these filters.
                 </td>
               </tr>
@@ -756,6 +783,21 @@ export default async function ServiceOverviewPage({
                         </div>
                       ) : (
                         <MoneyCell cents={achievedCents(p)} scope={scopeCents(p)} />
+                      )}
+                    </td>
+                  )}
+                  {takenView && (
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      {salesKnown && soldBy.get(p._id)?.has ? (
+                        <>
+                          <div>{fmtUsd(soldCents(p))}</div>
+                          <div className={`text-xs ${soldCents(p) >= periodCents(p) ? "text-status-pass-text" : "text-status-fail-text"}`}>
+                            {soldCents(p) >= periodCents(p) ? "+" : "-"}
+                            {fmtUsd(Math.abs(soldCents(p) - periodCents(p)))} vs work
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-zinc-400">—</span>
                       )}
                     </td>
                   )}
