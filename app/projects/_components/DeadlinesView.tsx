@@ -99,7 +99,7 @@ export function DeadlinesView() {
           <Link href={`/projects/${r._id}`} className="font-medium text-zinc-950 hover:underline dark:text-zinc-50">
             {r.name}
           </Link>
-          <div className="text-xs text-zinc-500">{[r.themeName, PROJECT_TYPE_LABELS[r.type], r.portal].filter(Boolean).join(" · ")}</div>
+          <div className="text-xs text-zinc-500">{[PROJECT_TYPE_LABELS[r.type], r.portal].filter(Boolean).join(" · ")}</div>
         </div>
       ),
       sortValue: (r) => r.name.toLowerCase(),
