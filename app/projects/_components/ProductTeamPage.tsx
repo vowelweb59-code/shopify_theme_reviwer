@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, FolderKanban, Plus } from "lucide-react";
+import { FolderKanban, Plus } from "lucide-react";
 import { CurrentWorkView } from "@/app/projects/_components/CurrentWorkView";
 import { TeamView } from "@/app/projects/_components/TeamView";
 import { DeadlinesView } from "@/app/projects/_components/DeadlinesView";
@@ -224,8 +224,6 @@ export function ProductTeamPage({ initialView }: { initialView: View }) {
   const [chatNotice, setChatNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [portalTab, setPortalTab] = useState<Portal | "none">(PORTALS[0]);
   const [typeFilter, setTypeFilter] = useState<ProjectType>(PROJECT_TYPES[0]);
-  const [duplicating, setDuplicating] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>(initialView);
   function chooseView(next: View) {
     setView(next);
@@ -259,39 +257,6 @@ export function ProductTeamPage({ initialView }: { initialView: View }) {
       })
       .finally(() => setLoading(false));
   }, []);
-
-  // Copies the type, theme, description and team; the status goes back to
-  // Planning, and the durations and any logged hours are not carried over, since a
-  // copy is a fresh run of the work.
-  async function handleDuplicate(p: ProjectRow) {
-    setError(null);
-    setDuplicating(p._id);
-    try {
-      const res = await fetch("/api/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          portal: p.portal,
-          type: p.type,
-          themeId: p.themeId,
-          name: `${p.name} (copy)`,
-          description: p.description ?? "",
-          status: "planning",
-          members: p.members.map((m) => ({ memberId: m.memberId, role: m.role })),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error ?? "Failed to duplicate the project.");
-        return;
-      }
-      router.push(`/projects/${data.project._id}`);
-    } catch {
-      setError("Lost connection to the server. Try again.");
-    } finally {
-      setDuplicating(null);
-    }
-  }
 
   const columns: TableColumn<ProjectRow>[] = [
     {
@@ -332,12 +297,12 @@ export function ProductTeamPage({ initialView }: { initialView: View }) {
       header: "Design",
       sortValue: (p) => p.designTotalDays ?? -1,
       render: (p) =>
-        p.designTotalDays == null || !typeHasStatus(p.type) ? (
+        p.designTotalDays == null ? (
           <span className="text-zinc-400">—</span>
         ) : (
           <span title={p.durationEstimated ? "Split from the one total entered earlier, by the average design share" : undefined}>
             {p.durationEstimated ? "~" : ""}
-            {Math.round(p.designTotalDays)} d
+            {p.type === "theme_update" ? Math.round(p.designTotalDays * 10) / 10 : Math.round(p.designTotalDays)} d
           </span>
         ),
     },
@@ -346,12 +311,12 @@ export function ProductTeamPage({ initialView }: { initialView: View }) {
       header: "Development",
       sortValue: (p) => p.developmentTotalDays ?? -1,
       render: (p) =>
-        p.developmentTotalDays == null || !typeHasStatus(p.type) ? (
+        p.developmentTotalDays == null ? (
           <span className="text-zinc-400">—</span>
         ) : (
           <span title={p.durationEstimated ? "Split from the one total entered earlier, by the average design share" : undefined}>
             {p.durationEstimated ? "~" : ""}
-            {Math.round(p.developmentTotalDays)} d
+            {p.type === "theme_update" ? Math.round(p.developmentTotalDays * 10) / 10 : Math.round(p.developmentTotalDays)} d
           </span>
         ),
     },
@@ -375,27 +340,6 @@ export function ProductTeamPage({ initialView }: { initialView: View }) {
             {p.costUnpricedHours > 0 ? "*" : ""}
           </span>
         ),
-    },
-    {
-      key: "actions",
-      header: "",
-      render: (p) => (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            variant="secondary"
-            loading={duplicating === p._id}
-            disabled={duplicating !== null || !p.themeName}
-            onClick={(e) => {
-              e.stopPropagation(); // the row itself navigates to the project
-              handleDuplicate(p);
-            }}
-          >
-            <Copy className="h-3.5 w-3.5" aria-hidden />
-            Duplicate
-          </Button>
-        </div>
-      ),
     },
   ];
 
@@ -436,10 +380,6 @@ export function ProductTeamPage({ initialView }: { initialView: View }) {
       {view === "deadlines" && <DeadlinesView />}
       {view === "team" && <TeamView />}
       {view === "current-work" && <CurrentWorkView />}
-
-      {view === "projects" && error && (
-        <div className="rounded-md border border-red-300 bg-status-fail-bg px-3 py-2 text-sm text-status-fail-text dark:border-red-900/50">{error}</div>
-      )}
 
       {view === "projects" && projects.length > 0 && (
         <Tabs

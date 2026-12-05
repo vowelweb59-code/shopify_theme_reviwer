@@ -5,6 +5,7 @@ import { MAX_NAME, typeHasStatus } from "@/lib/projects/constants";
 import { parseProjectFields, parseProjectMembers, parseProjectType } from "@/lib/projects/sanitize";
 import { rejectionCount } from "@/lib/projects/rounds";
 import { loadProjectTotals } from "@/lib/projects/loadTotals";
+import { loadUpdateDays } from "@/lib/projects/loadUpdateDays";
 import { loadProjectCosts } from "@/lib/projects/loadCosts";
 import { resolveMembers, resolveRounds } from "@/lib/projects/resolveMembers";
 import { Project } from "@/models/project";
@@ -26,7 +27,7 @@ export async function GET() {
     TeamMember.find().select("name designation").lean(),
     TimeEntry.aggregate([{ $group: { _id: "$projectId", totalHours: { $sum: "$hours" } } }]),
   ]);
-  const [totals, costs] = await Promise.all([loadProjectTotals(projects), loadProjectCosts(projects)]);
+  const [totals, costs, updateDays] = await Promise.all([loadProjectTotals(projects), loadProjectCosts(projects), loadUpdateDays(projects)]);
   const themeName = new Map(themes.map((t) => [String(t._id), t.name as string]));
   const memberById = new Map(members.map((m) => [String(m._id), m]));
   const hoursById = new Map<string, number>(hours.map((h) => [String(h._id), Math.round(h.totalHours * 100) / 100]));
@@ -46,8 +47,8 @@ export async function GET() {
       cost: costs.get(String(p._id))?.cost ?? null,
       costUnpricedHours: costs.get(String(p._id))?.unpricedHours ?? 0,
       durationEstimated: totals.get(String(p._id))?.estimated ?? false,
-      designTotalDays: totals.get(String(p._id))?.designDays ?? null,
-      developmentTotalDays: totals.get(String(p._id))?.developmentDays ?? null,
+      designTotalDays: totals.get(String(p._id))?.designDays ?? updateDays.get(String(p._id))?.designDays ?? null,
+      developmentTotalDays: totals.get(String(p._id))?.developmentDays ?? updateDays.get(String(p._id))?.developmentDays ?? null,
       members: resolveMembers(p.members, memberById),
       rounds: resolveRounds(p.rounds, memberById),
       rejections: rejectionCount(p),

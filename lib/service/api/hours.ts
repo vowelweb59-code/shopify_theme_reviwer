@@ -308,18 +308,3 @@ export type TeamHoursRow = {
   /** minutes per IST month "YYYY-MM" */ byMonth: Record<string, number>;
   /** minutes dated after the current month (typing errors) */ later: number;
 };
-
-export type LiveReport = {
-  id: string;
-  entryDate: string;
-  postedAt: string;
-  sender: string;
-  client: string | null;
-  inHouse: boolean;
-  project: string | null;
-  source: "TIMER_CALCULATED" | "MANUAL_REPORT" | "MANUAL_ADDED";
-  minutes: number;
-  memo: string | null;
-  late: boolean;
-  flagged: boolean;
-};

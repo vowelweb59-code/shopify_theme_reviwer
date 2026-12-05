@@ -712,12 +712,26 @@ export default async function ServiceOverviewPage({
                     {(() => {
                       const team = dmTeamOf(p);
                       if (team.length === 0) return <span className="text-zinc-400">—</span>;
-                      const first = (n: string) => n.split(" ")[0];
+                      const hoursOf = dmHours.get(p._id);
+                      // Only the count in the row (owner 2026-12-03); a click opens who works on it, with their all-time hours there.
                       return (
-                        <div title={team.join(", ")} className="max-w-48 text-xs leading-5">
-                          {team.slice(0, 4).map(first).join(", ")}
-                          {team.length > 4 && <span className="text-zinc-400"> +{team.length - 4}</span>}
-                        </div>
+                        <details className="group text-xs">
+                          <summary className="cursor-pointer select-none list-none whitespace-nowrap text-sm text-zinc-700 hover:text-primary dark:text-zinc-300 [&::-webkit-details-marker]:hidden">
+                            {team.length} member{team.length === 1 ? "" : "s"} <span className="text-zinc-400 group-open:hidden">▾</span>
+                            <span className="hidden text-zinc-400 group-open:inline">▴</span>
+                          </summary>
+                          <ul className="mt-1 space-y-0.5">
+                            {team.map((n) => {
+                              const m = hoursOf?.get(n) ?? 0;
+                              return (
+                                <li key={n} className="flex justify-between gap-3 whitespace-nowrap">
+                                  <span>{n}</span>
+                                  <span className="tabular-nums text-zinc-400">{m > 0 ? fmtMinutes(m) : "no report"}</span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </details>
                       );
                     })()}
                   </td>

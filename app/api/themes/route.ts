@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Theme } from "@/models/theme";
 import { Project } from "@/models/project";
+import { MERGED_THEMES } from "@/lib/chat/resolve";
 import { ThemeVersion } from "@/models/theme-version";
 import { AuditRun } from "@/models/audit-run";
 import { EnhancementPoint } from "@/models/enhancement-point";
@@ -20,6 +21,9 @@ import type { EnhancementDetectionRecord } from "@/lib/audit/enhancementReport";
  * uploads a version for it — comes back with latestVersion: null rather
  * than a fabricated placeholder; the UI shows "no version tracked yet".
  */
+// Themes the owner closed that have no build project to mark Rejected (Silver: rejected, project closed, 2026-12-03).
+const CLOSED_THEMES = ["silver"];
+
 export async function GET(request: Request) {
   await connectToDatabase();
 
@@ -31,9 +35,11 @@ export async function GET(request: Request) {
   const unreleased = new URL(request.url).searchParams.get("unreleased") === "1";
   // A theme whose build project is Rejected is closed (owner 2026-12-03): it is not listed under Under development.
   const rejectedIds = unreleased ? await Project.distinct("themeId", { type: "theme_development", status: "rejected" }) : [];
-  const themes = await Theme.find(unreleased ? { _id: { $nin: rejectedIds } } : { themeStoreLive: { $ne: false } })
+  const found = await Theme.find(unreleased ? { _id: { $nin: rejectedIds } } : { themeStoreLive: { $ne: false } })
     .sort({ name: 1 })
     .lean();
+  // A theme merged into another (Aspire is Rare, owner 2026-12-03) is not listed apart.
+  const themes = unreleased ? found.filter((t) => !MERGED_THEMES[t.name.toLowerCase()] && !CLOSED_THEMES.includes(t.name.toLowerCase())) : found;
   const themeIds = themes.map((t) => t._id);
   const versions = await ThemeVersion.find({ themeId: { $in: themeIds } }).lean();
 

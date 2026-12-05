@@ -6,9 +6,7 @@ import { expandAllocations, loadAttribution, projectOf } from "../hours/attribut
 import { loadProjectDepartments } from "../reports/project-departments";
 import { ServiceChatSender } from "@/models/service-chat";
 import { ServiceClient } from "@/models/service-client";
-import { ServiceProject } from "@/models/service-project";
 import { ServiceTimeEntry } from "@/models/service-time-entry";
-import { ServiceUpworkProfile } from "@/models/service-upwork";
 import { ServiceUser } from "@/models/service-user";
 
 export const DAY_MS = 86_400_000;
@@ -214,108 +212,6 @@ export async function buildPeople(ctx: Context, range: Range) {
   return { people, previousRange: prev, workingDays: working };
 }
 
-// --- Projects tab ---------------------------------------------------------------------------------------------------------
-
-export const KINDS = ["direct", "fixed", "timer"] as const;
-export type Kind = (typeof KINDS)[number];
-const CLOSED = new Set(["COMPLETED", "CANCELLED", "ARCHIVED"]);
-const ATTENTION = ["BLOCKED", "WAITING_FOR_CLIENT", "ON_HOLD"];
-const ACTIVE_LOOKBACK_DAYS = 21; // active = counted hours in the period or the three weeks before it
-const isMondayToSunday = (from: string, to: string) => new Date(`${from}T00:00:00Z`).getUTCDay() === 1 && daysBetween(from, to) === 7;
-
-export async function projectsReport(q: { from?: string | null; to?: string | null; all?: boolean; kind?: string | null }) {
-  const range = parseRange(q.from, q.to);
-  const prev = previousRange(range);
-  const wanted = KINDS.find((k) => k === q.kind) ?? null;
-  const ctx = await loadContext();
-  // The lookback range covers the period itself, so one query serves both.
-  const [lookback, before] = await Promise.all([
-    loadEntryRows(ctx, shiftDays(range.from, -ACTIVE_LOOKBACK_DAYS), range.to),
-    loadEntryRows(ctx, prev.from, prev.to),
-  ]);
-  const rows = lookback.filter((r) => r.entryDate >= range.from);
-  const mine = ctx.liveProjects;
-  const [rates, profiles, attention] = await Promise.all([
-    ServiceProject.find({ _id: { $in: mine.map((p) => p._id) } })
-      .select("contract.hourlyRateCents upworkProfileId")
-      .lean<Array<{ _id: string; upworkProfileId: string | null; contract: { hourlyRateCents: number | null } | null }>>(),
-    ServiceUpworkProfile.find().select("name").lean<Array<{ _id: string; name: string }>>(),
-    ServiceProject.find({ status: { $in: ATTENTION } })
-      .sort({ name: 1 })
-      .select("name status")
-      .lean<Array<{ _id: string; name: string; status: string }>>(),
-  ]);
-  const extra = new Map(rates.map((r) => [r._id, r]));
-  const profileName = new Map(profiles.map((p) => [p._id, p.name]));
-  const activeProjects = new Set(lookback.filter((r) => r.minutes > 0 && r.projectId).map((r) => r.projectId!));
-  const byProject = new Map<string, Row[]>();
-  for (const r of rows) if (r.projectId) byProject.set(r.projectId, [...(byProject.get(r.projectId) ?? []), r]);
-  const week = isMondayToSunday(range.from, range.to);
-  const working = workingDaysIn(range.from, range.to);
-
-  const kindOf = (type: string, profileId: string | null | undefined): Kind =>
-    /^direct$/i.test(profileName.get(profileId ?? "") ?? "") ? "direct" : type === "FIXED" ? "fixed" : "timer";
-  const everyKindRow = mine.map((p) => {
-    const c = p.contract!;
-    const own = byProject.get(p._id) ?? [];
-    const s = summarise(own, 0, working);
-    const limit = week && c.type === "HOURLY" ? c.weeklyLimitMinutes : null;
-    const rate = extra.get(p._id)?.contract?.hourlyRateCents ?? null;
-    return {
-      kind: kindOf(c.type, extra.get(p._id)?.upworkProfileId),
-      projectId: p._id,
-      projectName: p.name,
-      projectStatus: p.status,
-      contractType: c.type as "HOURLY" | "FIXED",
-      inHouse: p.inHouse,
-      minutes: s.minutes,
-      timerMinutes: s.timerMinutes,
-      manualMinutes: s.manualMinutes,
-      activeDays: s.activeDays,
-      entries: s.entries,
-      flagged: s.flagged,
-      // Weekly limit figures only make sense for exactly one Monday-to-Sunday week.
-      weekly: week
-        ? {
-            limitMinutes: limit,
-            remainingMinutes: limit === null ? null : Math.max(0, limit - s.minutes),
-            overLimitMinutes: limit === null ? 0 : Math.max(0, s.minutes - limit),
-            percentUsed: limit ? Math.round((s.minutes / limit) * 100) : null,
-          }
-        : null,
-      // Money from hours x rate; never for in-house work.
-      amountCents: !p.inHouse && rate != null ? Math.round((s.minutes * rate) / 60) : null,
-      // A closed project is listed only while it still has hours in the period.
-      active: CLOSED.has(p.status) ? s.minutes > 0 : activeProjects.has(p._id),
-      sharedClient: p.clientId ? ctx.shared.has(p.clientId) : false,
-    };
-  });
-  const kinds = { direct: 0, fixed: 0, timer: 0 };
-  for (const r of q.all ? everyKindRow : everyKindRow.filter((x) => x.active)) kinds[r.kind]++;
-  const everyRow = wanted ? everyKindRow.filter((r) => r.kind === wanted) : everyKindRow;
-  const inKind = new Set(everyRow.map((r) => r.projectId));
-  const list = (q.all ? everyRow : everyRow.filter((r) => r.active)).sort((a, b) => b.minutes - a.minutes || a.projectName.localeCompare(b.projectName));
-  return {
-    range,
-    previousRange: prev,
-    weekMode: week,
-    overview: {
-      minutes: everyRow.reduce((n, r) => n + r.minutes, 0),
-      previousMinutes: before.filter((r) => r.projectId && inKind.has(r.projectId)).reduce((n, r) => n + r.minutes, 0),
-      activeClients: everyRow.filter((r) => r.minutes > 0).length,
-      projectsWithHours: everyRow.filter((r) => r.minutes > 0).length,
-      projectsTotal: everyRow.length,
-      overLimit: everyRow.filter((r) => (r.weekly?.overLimitMinutes ?? 0) > 0).length,
-      flagged: rows.filter((r) => r.flagged && (!wanted || (r.projectId && inKind.has(r.projectId)))).length,
-      inHouseMinutes: rows.filter((r) => r.inHouse).reduce((n, r) => n + r.minutes, 0),
-      unassignedMinutes: rows.filter((r) => r.projectId === null && !r.inHouse).reduce((n, r) => n + r.minutes, 0),
-    },
-    kinds,
-    hiddenInactive: everyRow.length - list.length,
-    rows: list,
-    attention: attention.map((p) => ({ id: p._id, name: p.name, status: p.status })),
-  };
-}
 // --- Teams tab ------------------------------------------------------------------------------------------------------------
 
 const deptLabel = (d: { managerName: string | null }) => d.managerName;
@@ -370,68 +266,3 @@ export async function teamsReport(q: { from?: string | null; to?: string | null 
 }
 export type TeamsReport = Awaited<ReturnType<typeof teamsReport>>;
 export type TeamPerson = TeamsReport["people"][number];
-
-// --- Departments tab ------------------------------------------------------------------------------------------------------
-
-export async function departmentsReport(q: { from?: string | null; to?: string | null }) {
-  const range = parseRange(q.from, q.to);
-  const prev = previousRange(range);
-  const ctx = await loadContext();
-  const [rows, before, senders] = await Promise.all([
-    loadEntryRows(ctx, range.from, range.to),
-    loadEntryRows(ctx, prev.from, prev.to),
-    ServiceChatSender.find().select("externalId displayName").lean<Array<{ externalId: string; displayName: string }>>(),
-  ]);
-  const nameOf = new Map(senders.map((s) => [s.externalId, s.displayName]));
-  const working = workingDaysIn(range.from, range.to);
-
-  const build = (id: string | null, name: string, manager: string | null, isDefault: boolean) => {
-    const mine = rows.filter((r) => r.departmentId === id);
-    const s = summarise(
-      mine,
-      before.filter((r) => r.departmentId === id).reduce((n, r) => n + r.minutes, 0),
-      working
-    );
-    const byPerson = new Map<string, number>();
-    for (const r of mine) byPerson.set(r.senderKey, (byPerson.get(r.senderKey) ?? 0) + r.minutes);
-    const people = [...byPerson]
-      .map(([key, minutes]) => ({ name: nameOf.get(key) ?? key, minutes }))
-      .filter((p) => p.minutes > 0)
-      .sort((a, b) => b.minutes - a.minutes);
-    return {
-      id,
-      name,
-      manager,
-      isDefault,
-      minutes: s.minutes,
-      previousMinutes: s.previousMinutes,
-      timerMinutes: s.timerMinutes,
-      manualMinutes: s.manualMinutes,
-      projectCount: new Set(mine.filter((r) => r.projectId).map((r) => r.projectId)).size,
-      activePeople: people.length,
-      avgPerPerson: people.length ? Math.round(s.minutes / people.length) : 0,
-      flagged: s.flagged,
-      projects: s.projects.slice(0, 5),
-      people: people.slice(0, 8),
-    };
-  };
-  const list = ctx.departments.map((d) => build(d._id, d.name, d.managerName, d.isDefault));
-  // Hours on no project (unknown client, in-house work) belong to no department.
-  const none = build(null, "Not on a project", null, false);
-  const out = (none.minutes > 0 ? [...list, none] : list).sort((a, b) => b.minutes - a.minutes);
-  const total = out.reduce((n, d) => n + d.minutes, 0);
-  const best = out[0];
-  return {
-    range,
-    previousRange: prev,
-    overview: {
-      minutes: total,
-      previousMinutes: out.reduce((n, d) => n + d.previousMinutes, 0),
-      departments: ctx.departments.length,
-      departmentsWithHours: out.filter((d) => d.minutes > 0 && d.id !== null).length,
-      noManagerSet: ctx.departments.filter((d) => !d.isDefault && !d.managerUserId).length,
-      top: best && best.minutes > 0 ? { name: best.name, minutes: best.minutes } : null,
-    },
-    departments: out,
-  };
-}

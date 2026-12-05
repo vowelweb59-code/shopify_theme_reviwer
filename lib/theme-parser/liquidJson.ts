@@ -27,7 +27,7 @@ function neutralizeConditionals(text: string): string {
 
 function neutralizeOutputs(text: string): string {
   let index = 0;
-  return text.replace(/\{\{-?[\s\S]*?-?\}\}/g, (match, offset: number, full: string) => {
+  return text.replace(/\{\{-?[\s\S]*?-?\}\}/g, (_match, offset: number, full: string) => {
     index++;
     const precededByQuote = full[offset - 1] === '"';
     return precededByQuote ? `LIQUID_${index}` : `"LIQUID_${index}"`;
