@@ -320,7 +320,6 @@ export default async function ServiceProjectPage({
                   {billedByHours && <Row label="First fixed price">{c!.fixedPriceCents != null ? fmtUsd(c!.fixedPriceCents) : "—"}</Row>}
                   <Row label="Weekly hours">{c?.weeklyLimitMinutes ? fmtMinutes(c.weeklyLimitMinutes) : "—"}</Row>
                   <Row label="Upwork profile">{details.upworkProfile?.name ?? "—"}</Row>
-                  <Row label="Written in Chat as">{details.chatKeywords.join(", ") || "—"}</Row>
                 </dl>
               </Card>
 
