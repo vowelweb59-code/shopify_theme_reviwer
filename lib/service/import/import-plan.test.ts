@@ -114,6 +114,25 @@ describe("month plan", () => {
     ]);
   });
 
+  it("a report posted after the timer stopped supersedes it even when the report carries the day before (Rupali, Racheal Francis, 4 Dec 2026)", () => {
+    const p = plan(
+      master(
+        m("s12", "2026-10-24T10:35", "Acme Co | Sam - TIMER ON"),
+        m("s12", "2026-10-24T14:56", "Acme Co | Sam - TIMER OFF"),
+        m("s12", "2026-10-24T19:39", ["Daily Report – 23/10/2026", "Client: Acme Co | Sam", "ON Timer: 03:30 hrs", "Memo: Work."].join("\n")),
+        // a report posted BEFORE a timer starts does not cover it
+        m("s12", "2026-10-25T09:00", ["Daily Report – 24/10/2026", "Client: Acme Co | Sam", "ON Timer: 01:00 hrs", "Memo: Work."].join("\n")),
+        m("s12", "2026-10-25T10:00", "Acme Co | Sam - TIMER ON"),
+        m("s12", "2026-10-25T11:00", "Acme Co | Sam - TIMER OFF")
+      )
+    );
+    expect(p.entries.map((e) => [e.source, e.entryDate, e.minutes])).toEqual([
+      ["MANUAL_REPORT", "2026-10-23", 210],
+      ["MANUAL_REPORT", "2026-10-24", 60],
+      ["TIMER_CALCULATED", "2026-10-25", 60],
+    ]);
+  });
+
   it("a report with only OFF hours counts them, whatever the timer messages of the day say", () => {
     const p = plan(
       master(

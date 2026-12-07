@@ -165,7 +165,7 @@ function clientFlags(raw: string, known: readonly KnownClient[], flags: string[]
 export function planImport(input: PlanInput): ImportPlan {
   const now = input.now ?? new Date();
   const messages: PlannedMessage[] = [];
-  const manual: Array<{ e: PlannedEntry; key: string }> = [];
+  const manual: Array<{ e: PlannedEntry; key: string; postedAt: Date }> = [];
   const meta = new Map<string, PlannedMessage>();
   const timerEvents: Array<{ ev: TimerEvent; spaceExternalId: string; messageExternalId: string; senderName: string }> = [];
 
@@ -223,7 +223,7 @@ export function planImport(input: PlanInput): ImportPlan {
           reconciliation: null,
           isLate: isLateReport(date, postedAt),
         };
-        manual.push({ e, key: `${m.senderExternalId}|${clientId ?? normalizeName(r.client ?? "")}|${date}` });
+        manual.push({ e, key: `${m.senderExternalId}|${clientId ?? normalizeName(r.client ?? "")}|${date}`, postedAt });
       });
     }
   }
@@ -267,6 +267,11 @@ export function planImport(input: PlanInput): ImportPlan {
 
   // ---- 5. fallback: a person's timer ON / OFF pairs for a client count only on a day they wrote NO report for that client ----
   const reportKeys = new Set(manual.map((x) => x.key));
+  // A report posted the same IST day, after the timer stopped, covers that timer even when it carries another date (a mistyped day: Rupali,
+  // Racheal Francis 4 Dec 2026, report dated 03/12 posted 19:39 after a 10:35 to 14:56 timer). Owner: the report always supersedes the timer.
+  const postedAfter = manual
+    .filter((x) => x.e.state !== "REJECTED")
+    .map((x) => ({ k: x.key.slice(0, x.key.lastIndexOf("|")), day: istDate(x.postedAt), at: x.postedAt.getTime() }));
   const timerEntries: PlannedEntry[] = [];
   const open = new Map<string, (typeof timerEvents)[number]>();
   const sorted = [...timerEvents].sort((a, b) => a.ev.at.getTime() - b.ev.at.getTime());
@@ -285,7 +290,9 @@ export function planImport(input: PlanInput): ImportPlan {
     const flags: string[] = [];
     const notes = ["TIMER_FALLBACK"];
     const { clientId, profile } = clientFlags(`${t.ev.client} | ${t.ev.profile}`, input.clients, flags, notes);
-    if (reportKeys.has(`${t.ev.senderId}|${clientId ?? normalizeName(t.ev.client)}|${date}`)) continue;
+    const who = `${t.ev.senderId}|${clientId ?? normalizeName(t.ev.client)}`;
+    if (reportKeys.has(`${who}|${date}`)) continue;
+    if (postedAfter.some((p) => p.k === who && p.day === date && p.at >= t.ev.at.getTime())) continue;
     timerEntries.push({
       spaceExternalId: t.spaceExternalId,
       messageExternalId: t.messageExternalId,
