@@ -185,6 +185,19 @@ describe("client lines without a label, and a date written after the client", ()
     expect(e.flags).not.toContain("MISSING_CLIENT");
   });
 
+  it("two ON-TIMER lines of one block add up, and a bracketed note after a duration is ignored (Trishul, 30 Nov 2026)", () => {
+    const e = one(
+      [
+        "Date: 30/11/2026",
+        "Client: DM | Ledty LavishCo | Batul",
+        "ON-TIMER: 02:10",
+        "ON-TIMER: 01:40 (last week's cover)",
+        "Memo: Working on meta ads review",
+      ].join("\n")
+    );
+    expect(e).toMatchObject({ client: "DM | Ledty LavishCo | Batul", reportedOnTimerMinutes: 230, flags: [], state: "PARSED" });
+  });
+
   it("a memo line that wraps before its OFF line stays memo text", () => {
     const e = one(["Date: 16/10/2026", "Client: Acme Co | Sam", "Memo: Fixed the header", "layout - spacing | colours", "OFF Timer: 2 hrs"].join("\n"));
     expect(e).toMatchObject({ client: "Acme Co | Sam", minutes: 120 });

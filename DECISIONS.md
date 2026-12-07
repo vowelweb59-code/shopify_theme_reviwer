@@ -245,6 +245,11 @@ or typed on the page** (owner: "don't show this on the front end"): they are set
 theme's total. Visible only on Themes > Cost vs Earning. Interpretation: "add it in service team cost" = this combined column; say if it should also appear in the Service Team section. Not seen on live data.
 **Cost vs Earning** now shows Theme build, Presets and Updates columns (all included in the total; `monthLines` added to `computeThemeCosts`) and flags unpriced hours / days.
 
+(d) **Checked live 2026-12-07 (read-only `service-show-entries.ts`)**: the 3 Dec report with Ledty / Janell / Alex Lev / HeadsetGallery is **Trishul's**, not Rupali's (the Chat sender label sits above a message), and all four are stored and counted for 3 Dec;
+HeadsetGallery was attached by `add-service-project.ts "HeadsetGallery" --profile Direct --apply` (client + "HeadsetGallery – Direct", 3 entries / 5.0 h; set its fixed price with `set-service-project.ts`). Found: Trishul's 30 Nov Ledty block had two ON-TIMER lines
+("02:10" and "01:40 (last week's cover)"); the parser kept only the last, the bracketed note made it invalid and the entry counted 0 (INVALID_ON_TIMER). Fixed: several ON / OFF lines of one block add up and a trailing bracketed note after a duration is ignored
+(test in `import-real-formats.test.ts`); the entry becomes 3 h 50 min after deploy and the 15-minute sync (this and last month). Not deployed yet.
+
 **Verify (built, not seen on live data or in a browser)**: overview "Taken" in Month view (log 113), Team performance Overview tables (114), DM team count popout (116),
 Update-project design/development days (117), Deadlines tables and stage deadlines (110), Reviews tab suggestions and Zoho send (96, 105, 106), Presets charts (97), Cost vs Earning.
 

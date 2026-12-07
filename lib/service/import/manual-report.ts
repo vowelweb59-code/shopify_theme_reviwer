@@ -31,6 +31,9 @@ interface Draft {
   client?: string;
   off?: string;
   on?: string;
+  /** A block can carry more than one ON / OFF line ("ON-TIMER: 02:10" then "ON-TIMER: 01:40 (last week's cover)"): they add up. */
+  moreOff?: string[];
+  moreOn?: string[];
   memo?: string;
 }
 
@@ -41,6 +44,9 @@ const labelKey = (raw: string): "client" | "memo" | "off" | "on" => {
   if (k.startsWith("ontimer") || k === "timer") return "on";
   return k === "memo" ? "memo" : "client";
 };
+
+/** A duration with a trailing note in brackets ("01:40 (last week's cover)") is the duration. */
+const parseTimerValue = (raw: string) => parseDuration(raw.replace(/\s*\([^)]*\)\s*$/, ""));
 
 /** A short line with a "Name | Profile" or "Name - Profile" shape, whose next written line is an OFF, ON or Memo label. */
 function looksLikeClientLine(line: string, rest: readonly string[]): boolean {
@@ -108,9 +114,13 @@ export function parseManualReport(text: string): ManualEntry[] {
       cur.date = date;
     } else {
       cur.date ??= date;
-      if (key === "off") cur.off = val;
-      else if (key === "on") cur.on = val;
-      else cur.memo = val;
+      if (key === "off") {
+        if (cur.off === undefined) cur.off = val;
+        else (cur.moreOff ??= []).push(val);
+      } else if (key === "on") {
+        if (cur.on === undefined) cur.on = val;
+        else (cur.moreOn ??= []).push(val);
+      } else cur.memo = val;
     }
   }
   push();
@@ -124,18 +134,19 @@ export function parseManualReport(text: string): ManualEntry[] {
 
     let reportedOn: number | null = null;
     if (d.on !== undefined) {
-      const p = parseDuration(d.on);
-      reportedOn = p.minutes ?? null;
-      if (p.flag === "INVALID_DURATION") flags.push("INVALID_ON_TIMER");
+      const parts = [d.on, ...(d.moreOn ?? [])].map(parseTimerValue);
+      reportedOn = parts.some((x) => x.minutes === undefined) ? null : parts.reduce((n, x) => n + (x.minutes ?? 0), 0);
+      if (parts.some((x) => x.flag === "INVALID_DURATION")) flags.push("INVALID_ON_TIMER");
     }
     let minutes: number | null = null;
     if (d.off === undefined) {
       // Only an ON-timer-only report legitimately has no OFF Timer line.
       if (d.on === undefined) flags.push("MISSING_DURATION");
     } else {
-      const p = parseDuration(d.off);
-      minutes = p.minutes ?? null;
-      if (p.flag) flags.push(p.flag);
+      const parts = [d.off, ...(d.moreOff ?? [])].map(parseTimerValue);
+      minutes = parts.some((x) => x.minutes === undefined) ? null : parts.reduce((n, x) => n + (x.minutes ?? 0), 0);
+      const bad = parts.find((x) => x.flag);
+      if (bad?.flag) flags.push(bad.flag);
       // "OFF Timer: 0:00" next to ON-timer hours just means no manual time that day.
       const zeroOk = minutes === 0 && d.on !== undefined;
       if (minutes !== null && !zeroOk && (minutes <= 0 || minutes > MAX_PLAUSIBLE_MINUTES)) flags.push("SUSPICIOUS_DURATION");
