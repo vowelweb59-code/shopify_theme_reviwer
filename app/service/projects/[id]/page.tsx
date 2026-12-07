@@ -8,13 +8,12 @@ import { load } from "@/lib/service/api/http";
 import { istDate } from "@/lib/service/import/text";
 import { projectWeek, teamHours } from "@/lib/service/api/hours";
 import { listManualHours, manualHoursMembers } from "@/lib/service/api/manual-hours";
-import { assignableUsers, getAssignments, getDetails, getProject } from "@/lib/service/api/projects";
+import { getAssignments, getDetails, getProject } from "@/lib/service/api/projects";
 import { backLabel, safeBack } from "@/lib/service/ui/back";
 import { fmtMinutes, fmtUsd, ServiceStatusBadge, shiftWeek, weekLabel } from "@/lib/service/ui/format";
 import { Card, Metric, PeopleLine, Row } from "./_components/OverviewParts";
 import { DayHours } from "./_components/DayHours";
 import { TeamHoursTable } from "./_components/TeamHoursTable";
-import { AssignmentsEditor } from "./_components/AssignmentsEditor";
 import { ContractEditor } from "./_components/ContractEditor";
 import { InHouseEditor, KeywordsEditor, PeopleEditor, ProfileEditor, ReviewEditor } from "./_components/DetailsEditors";
 import { ManualHours } from "./_components/ManualHours";
@@ -41,14 +40,13 @@ export default async function ServiceProjectPage({
   // The period to look at (owner, 2026-11-20): a week or a calendar month; `on` is any day inside it (`week` is the older name of the same parameter).
   const pick = onRaw ?? week;
   const wk = pick && /^\d{4}-\d{2}-\d{2}$/.test(pick) ? pick : pick && /^\d{4}-\d{2}$/.test(pick) ? `${pick}-01` : null;
-  const [project, assignments, pw, details, team_, users, manualRows, manualMembers] = await load(() =>
+  const [project, assignments, pw, details, team_, manualRows, manualMembers] = await load(() =>
     Promise.all([
       getProject(id),
       getAssignments(id),
       projectWeek(id, wk, teamOnly, byMonth ? "month" : "week"),
       getDetails(id),
       teamHours(id, wk, teamOnly, byMonth ? "month" : "week"),
-      assignableUsers(),
       listManualHours(id),
       manualHoursMembers(),
     ])
@@ -405,9 +403,7 @@ export default async function ServiceProjectPage({
               <ProfileEditor key={`u:${details.upworkProfile?.id}`} projectId={project.id} details={details} />
               <InHouseEditor key={`h:${details.inHouse}`} projectId={project.id} details={details} />
               <KeywordsEditor key={`k:${details.chatKeywords.join()}`} projectId={project.id} details={details} />
-              <p className="text-xs text-zinc-500">
-                Project manager is set under Edit assignments below. Project type, hourly rate and weekly hours are in the Contract box.
-              </p>
+              <p className="text-xs text-zinc-500">Project type, hourly rate and weekly hours are in the Contract box.</p>
             </div>
           </section>
 
@@ -419,22 +415,6 @@ export default async function ServiceProjectPage({
               key={`${pw.contract?.type}:${pw.contract?.weeklyLimitMinutes}:${pw.contract?.status}:${pw.contract?.externalRef}:${pw.contract?.hourlyRateCents}:${pw.contract?.fixedPriceCents}:${pw.contract?.trackingMode}`}
               projectId={project.id}
               contract={pw.contract}
-            />
-          </section>
-
-          <section aria-labelledby="assign" className={SECTION}>
-            <h3 id="assign" className="mb-3 font-medium">
-              Edit assignments
-            </h3>
-            {/* key forces a fresh editor state after a save refreshes the server data */}
-            <AssignmentsEditor
-              key={assignments
-                .map((a) => `${a.userId}:${a.assignmentRole}`)
-                .sort()
-                .join(",")}
-              projectId={project.id}
-              users={users}
-              current={assignments.map((a) => ({ userId: a.userId, role: a.assignmentRole }))}
             />
           </section>
         </div>
