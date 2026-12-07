@@ -2,7 +2,8 @@
 // Cost is in INR (salary based, lib/projects/cost.ts); earning is the developer's net share of the sales in USD (Sales page "Net"). The
 // two are put in one currency with an exchange rate the person can change.
 
-import type { Extras } from "./costExtras";
+/** What the page is given per theme for the sales period: Google Ads spend and the service team's cost (the pay details stay on the server). */
+export type ExtrasLite = { adsUsd: number; serviceTeamUsd: number };
 
 export type Lines = { build: number; presets: number; updates: number };
 export type CostInput = {
@@ -28,10 +29,9 @@ export type CostVsEarningRow = {
   /** Cost in INR: all time, or only the months of the sales period. */
   costInr: number;
   costUsd: number;
-  /** Google Ads spend, the ads manager's share and the owner's commission in the sales period (USD); 0 without settings or data. */
+  /** Google Ads spend and the service team's cost in the sales period (USD); 0 without settings or data. */
   adsUsd: number;
-  adsManagerUsd: number;
-  commissionUsd: number;
+  serviceTeamUsd: number;
   /** Everything: costUsd (hours) + ads + ads manager + commission. Earned minus cost and the return use this. */
   totalUsd: number;
   /** Cost in USD by kind of work, for the same basis as costUsd. */
@@ -51,7 +51,7 @@ const inRange = (month: string, from: string | null, to: string | null) => (!fro
 export function costVsEarning(
   costs: CostInput[],
   earnings: EarnInput[],
-  opts: { from: string | null; to: string | null; inrPerUsd: number; basis: CostBasis; extras?: Map<string, Extras> }
+  opts: { from: string | null; to: string | null; inrPerUsd: number; basis: CostBasis; extras?: Map<string, ExtrasLite> }
 ): CostVsEarningRow[] {
   const rate = opts.inrPerUsd > 0 ? opts.inrPerUsd : 1;
   const earned = new Map<string, { name: string; net: number }>();
@@ -62,7 +62,7 @@ export function costVsEarning(
     earned.set(e.themeId, cur);
   }
   const costById = new Map(costs.map((c) => [c.themeId, c]));
-  const extras = opts.extras ?? new Map<string, Extras>();
+  const extras = opts.extras ?? new Map<string, ExtrasLite>();
   const ids = new Set([...costById.keys(), ...earned.keys(), ...extras.keys()]);
   const rows: CostVsEarningRow[] = [];
   for (const id of ids) {
@@ -81,8 +81,8 @@ export function costVsEarning(
               presets: 0,
               updates: 0,
             });
-    const x = extras.get(id) ?? { adsUsd: 0, adsManagerUsd: 0, commissionUsd: 0, commissionSales: 0 };
-    const totalUsd = round2(costUsd + x.adsUsd + x.adsManagerUsd + x.commissionUsd);
+    const x = extras.get(id) ?? { adsUsd: 0, serviceTeamUsd: 0 };
+    const totalUsd = round2(costUsd + x.adsUsd + x.serviceTeamUsd);
     if (costInr === 0 && earnedUsd === 0 && totalUsd === 0) continue;
     rows.push({
       themeId: id,
@@ -95,8 +95,7 @@ export function costVsEarning(
       fixedDays: c?.fixedDays ?? 0,
       earnedUsd,
       adsUsd: x.adsUsd,
-      adsManagerUsd: x.adsManagerUsd,
-      commissionUsd: x.commissionUsd,
+      serviceTeamUsd: x.serviceTeamUsd,
       totalUsd,
       resultUsd: round2(earnedUsd - totalUsd),
       returnPct: totalUsd > 0 ? Math.round((earnedUsd / totalUsd) * 100) : null,

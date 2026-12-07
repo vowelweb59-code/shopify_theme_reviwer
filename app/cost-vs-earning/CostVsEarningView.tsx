@@ -6,7 +6,6 @@ import { Tabs } from "@/app/_components/ui/Tabs";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { CostExtrasPanel, type ExtrasData } from "./CostExtrasPanel";
-import { costExtras } from "@/lib/themes/costExtras";
 import { costVsEarning, totalRow, type CostBasis, type CostVsEarningRow } from "@/lib/themes/costVsEarning";
 
 type Lines = { build: number; presets: number; updates: number };
@@ -50,11 +49,11 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "go
 export function CostVsEarningView() {
   const costs = useApi<CostsData>("/api/costs");
   const sales = useApi<SalesData>("/api/sales/summary");
-  const extras = useApi<ExtrasData>("/api/cost-extras");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [basis, setBasis] = useState<CostBasis>("all");
   const [rate, setRate] = useState(DEFAULT_RATE);
+  const extras = useApi<ExtrasData>(`/api/cost-extras?from=${from}&to=${to}&rate=${rate}`);
+  const [basis, setBasis] = useState<CostBasis>("all");
 
   useEffect(() => {
     const saved = Number(window.localStorage.getItem(RATE_KEY));
@@ -63,19 +62,7 @@ export function CostVsEarningView() {
   }, []);
 
   const months = useMemo(() => [...(sales.data?.months ?? [])].sort(), [sales.data]);
-  const extrasMap = useMemo(() => {
-    if (!sales.data || !extras.data) return undefined;
-    const s = extras.data.settings;
-    return costExtras({
-      sales: sales.data.themeMonths.map((m) => ({ themeId: m.themeId, month: m.month, netSales: m.netSales })),
-      adSpend: extras.data.adSpend.map((a) => ({ themeId: a.themeId, month: a.month, usd: a.amountUsd })),
-      adsManagerThemeIds: new Set(s.adsManagerThemeIds ?? extras.data.defaultAdsManagerThemeIds),
-      adsManagerMonthlyUsd: (s.adsManagerMonthlyInr ?? 0) / rate,
-      commissionPerSaleUsd: (s.commissionPerSaleInr ?? 0) / rate,
-      from: from || null,
-      to: to || null,
-    });
-  }, [sales.data, extras.data, rate, from, to]);
+  const extrasMap = useMemo(() => new Map((extras.data?.extras ?? []).map((e) => [e.themeId, e])), [extras.data]);
   const rows = useMemo(
     () =>
       costs.data && sales.data
@@ -123,8 +110,7 @@ export function CostVsEarningView() {
     ...(
       [
         ["adsUsd", "Google Ads"],
-        ["adsManagerUsd", "Ads work"],
-        ["commissionUsd", "Commission"],
+        ["serviceTeamUsd", "Service team"],
       ] as const
     ).map(([k, header]): TableColumn<CostVsEarningRow> => ({
       key: k,
@@ -246,7 +232,7 @@ export function CostVsEarningView() {
         </div>
       </Card>
 
-      {extras.data && <CostExtrasPanel key={JSON.stringify(extras.data.settings) + extras.data.adSpend.length} data={extras.data} onChanged={extras.reload} />}
+      {extras.data && <CostExtrasPanel key={extras.data.adSpend.length} data={extras.data} onChanged={extras.reload} />}
       {error && <p className="text-sm text-status-danger-text">{error}</p>}
       {loading && !rows.length ? (
         <p className="text-sm text-zinc-500">Loading…</p>

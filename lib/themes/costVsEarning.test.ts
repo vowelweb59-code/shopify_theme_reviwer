@@ -57,3 +57,16 @@ describe("costVsEarning", () => {
     expect(totalRow(rows)).toMatchObject({ costUsd: 1000, earnedUsd: 1250, resultUsd: 250 });
   });
 });
+
+describe("costVsEarning with the service team cost", () => {
+  it("adds Google Ads and the service team's cost to the total", () => {
+    const rows = costVsEarning(costs, earnings, {
+      from: "2026-02",
+      to: "2026-02",
+      inrPerUsd: 86,
+      basis: "all",
+      extras: new Map([["a", { adsUsd: 100, serviceTeamUsd: 50 }]]),
+    });
+    expect(rows.find((r) => r.name === "Adorn")).toMatchObject({ costUsd: 1000, adsUsd: 100, serviceTeamUsd: 50, totalUsd: 1150, resultUsd: -550 });
+  });
+});
