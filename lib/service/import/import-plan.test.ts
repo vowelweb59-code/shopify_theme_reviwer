@@ -173,6 +173,18 @@ describe("month plan", () => {
     expect(manual.find((e) => e.state === "REJECTED")!.notes).toContain("DUPLICATE_POST");
   });
 
+  it("counts two different ON-timer-only reports of one day separately (0 OFF minutes does not make them duplicates)", () => {
+    const report = (on: string, memo: string) => `Timer Report: 23/10/2026\nClient: Acme Co | Sam\nON-TIMER: ${on}\nMemo: ${memo}`;
+    const p = plan(
+      master(m("s1", "2026-10-23T19:00", report("01:00", "newsletter creatives")), m("s1", "2026-10-24T19:00", report("02:30", "landing page copy")))
+    );
+    const manual = p.entries.filter((e) => e.source === "MANUAL_REPORT");
+    expect(manual.map((e) => [e.minutes, e.state])).toEqual([
+      [60, "PARSED"],
+      [150, "PARSED"],
+    ]);
+  });
+
   it("auto-corrects a client typo without sending it to review; unknown clients go to review", () => {
     const p = plan(
       master(

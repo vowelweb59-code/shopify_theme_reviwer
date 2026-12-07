@@ -45,6 +45,8 @@ export type ThemeCost = {
   people: PersonCost[];
   /** Cost and hours per month worked, oldest first. */
   byMonth: MonthCost[];
+  /** The same months' cost split into build / presets / updates (so a sales period can show what it cost by kind of work). */
+  monthLines: (Record<CostLine, number> & { month: string })[];
   /**
    * Build work done after the theme's first version was rejected (its first rejection date, entered by hand on the project): the
    * rework. Null when no rejection date is known. Already inside `cost.build`, not on top of it.
@@ -74,6 +76,7 @@ export function computeThemeCosts(
       cost: Record<CostLine, number>;
       unpriced: number;
       months: Map<string, { cost: number; hours: number }>;
+      monthLines: Map<string, Record<CostLine, number>>;
       people: Map<string, { hours: number; cost: number; priced: boolean; perLive: number; byLine: Record<CostLine, number> }>;
     }
   >();
@@ -82,6 +85,7 @@ export function computeThemeCosts(
     cost: zeroLines(),
     unpriced: 0,
     months: new Map<string, { cost: number; hours: number }>(),
+    monthLines: new Map<string, Record<CostLine, number>>(),
     people: new Map<string, { hours: number; cost: number; priced: boolean; perLive: number; byLine: Record<CostLine, number> }>(),
   });
   for (const input of inputs) {
@@ -92,6 +96,11 @@ export function computeThemeCosts(
     month.hours += input.hours;
     if (rate !== null) month.cost += input.hours * rate;
     theme.months.set(input.month, month);
+    if (rate !== null) {
+      const lines = theme.monthLines.get(input.month) ?? zeroLines();
+      lines[input.line] += input.hours * rate;
+      theme.monthLines.set(input.month, lines);
+    }
     theme.hours[input.line] += input.hours;
     const who = theme.people.get(input.memberId) ?? { hours: 0, cost: 0, priced: rate !== null, perLive: 0, byLine: zeroLines() };
     who.hours += input.hours;
@@ -119,6 +128,9 @@ export function computeThemeCosts(
     const month = theme.months.get(monthKey) ?? { cost: 0, hours: 0 };
     month.cost += pay.amount;
     theme.months.set(monthKey, month);
+    const payLines = theme.monthLines.get(monthKey) ?? zeroLines();
+    payLines[pay.line] += pay.amount;
+    theme.monthLines.set(monthKey, payLines);
     const who = theme.people.get(pay.memberId) ?? { hours: 0, cost: 0, priced: true, perLive: 0, byLine: zeroLines() };
     who.priced = true;
     who.cost += pay.amount;
@@ -148,6 +160,12 @@ export function computeThemeCosts(
       byMonth: [...t.months.entries()]
         .sort(([a], [b]) => (a === UNDATED ? -1 : b === UNDATED ? 1 : a.localeCompare(b)))
         .map(([month, m]) => ({ month, cost: Math.round(m.cost), hours: round1(m.hours) })),
+      monthLines: [...t.monthLines.entries()].map(([month, l]) => ({
+        month,
+        build: Math.round(l.build),
+        presets: Math.round(l.presets),
+        updates: Math.round(l.updates),
+      })),
       people: [...t.people.entries()]
         .map(([memberId, w]) => ({
           memberId,

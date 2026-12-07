@@ -2,7 +2,20 @@
 // Cost is in INR (salary based, lib/projects/cost.ts); earning is the developer's net share of the sales in USD (Sales page "Net"). The
 // two are put in one currency with an exchange rate the person can change.
 
-export type CostInput = { themeId: string; name: string; live: boolean; total: number; byMonth: { month: string; cost: number }[] };
+export type Lines = { build: number; presets: number; updates: number };
+export type CostInput = {
+  themeId: string;
+  name: string;
+  live: boolean;
+  total: number;
+  /** The total split by kind of work: theme build, presets, updates (all of them count as the theme's cost). */
+  lines: Lines;
+  /** Hours of people with no salary entered, and days entered by hand with no person: worked but not priced. */
+  unpricedHours: number;
+  fixedDays: number;
+  byMonth: { month: string; cost: number }[];
+  monthLines: (Lines & { month: string })[];
+};
 export type EarnInput = { themeId: string; themeName: string; month: string; net: number };
 export type CostBasis = "all" | "period";
 
@@ -13,6 +26,10 @@ export type CostVsEarningRow = {
   /** Cost in INR: all time, or only the months of the sales period. */
   costInr: number;
   costUsd: number;
+  /** Cost in USD by kind of work, for the same basis as costUsd. */
+  linesUsd: Lines;
+  unpricedHours: number;
+  fixedDays: number;
   earnedUsd: number;
   resultUsd: number;
   /** Earned / cost, as a percentage; null with no cost. */
@@ -44,6 +61,17 @@ export function costVsEarning(
     const costInr = !c ? 0 : opts.basis === "all" ? c.total : c.byMonth.filter((m) => inRange(m.month, opts.from, opts.to)).reduce((n, m) => n + m.cost, 0);
     const earnedUsd = round2(earned.get(id)?.net ?? 0);
     const costUsd = round2(costInr / rate);
+    const lineInr: Lines = !c
+      ? { build: 0, presets: 0, updates: 0 }
+      : opts.basis === "all"
+        ? c.lines
+        : c.monthLines
+            .filter((m) => inRange(m.month, opts.from, opts.to))
+            .reduce((n, m) => ({ build: n.build + m.build, presets: n.presets + m.presets, updates: n.updates + m.updates }), {
+              build: 0,
+              presets: 0,
+              updates: 0,
+            });
     if (costInr === 0 && earnedUsd === 0) continue;
     rows.push({
       themeId: id,
@@ -51,6 +79,9 @@ export function costVsEarning(
       live: c?.live ?? true,
       costInr: Math.round(costInr),
       costUsd,
+      linesUsd: { build: round2(lineInr.build / rate), presets: round2(lineInr.presets / rate), updates: round2(lineInr.updates / rate) },
+      unpricedHours: c?.unpricedHours ?? 0,
+      fixedDays: c?.fixedDays ?? 0,
       earnedUsd,
       resultUsd: round2(earnedUsd - costUsd),
       returnPct: costUsd > 0 ? Math.round((earnedUsd / costUsd) * 100) : null,

@@ -230,6 +230,16 @@ code detector, so only the listing and the live demo store decide them. One real
 (`listingHasFeature`, `lib/audit/availableFeatures.ts`). Still to do: the owner says which of the three is wrong in reality (does Gravity have lookbooks in its code, Renovate gift wrapping?), and
 re-runs Themes > Pull from Git and audit all so stored code / live results are fresh.
 
+(c) Rupali's report of Thu 3 Dec ("Timer Report: 03/12/2026", Ledty LavishCo 1:20 ON, Janell Saverin 1:00 ON, Alex Lev 4:00 OFF, HeadsetGallery x Shopify 1:00 OFF) was reported as "not fetched in last
+week's report". Replayed through the real parser and planner with stub clients: all four blocks parse; Ledty, Janell and Alex Lev become 80 / 60 / 240 min; **HeadsetGallery x Shopify has no client or Upwork profile
+in the app, so its 60 min waits in Review (UNKNOWN_CLIENT)** (known: auto-create needs a known profile, log 23). Live state not checked (no database access from here): the owner runs the new read-only
+`scripts/service-show-entries.ts "Rupali" --from 2026-11-30 --to 2026-12-06` to see what is stored; if a message is missing the sync did not fetch it, if entries show client NONE they need a client
+(`scripts/add-service-project.ts "HeadsetGallery" --profile <profile> --apply` if it is a DM client).
+**Found and fixed 2026-12-07 (not yet deployed)**: the duplicate rule in `planImport` step 3 compared only the OFF minutes, so two different ON-timer-only reports of one person, client and day (0 OFF minutes each) looked identical and the
+second was rejected as DUPLICATE_POST; it now compares OFF + ON (test in `import-plan.test.ts`). The owner saw Janell Saverin's 1:00 not counted: this is the likely cause, confirmed only after the live read-out above and a re-read
+(the 15-minute sync re-reads this and last month after deploy). HeadsetGallery x Shopify stays in Review until it has a client + project (needs the Upwork profile).
+**Cost vs Earning** now shows Theme build, Presets and Updates columns (all included in the total; `monthLines` added to `computeThemeCosts`) and flags unpriced hours / days.
+
 **Verify (built, not seen on live data or in a browser)**: overview "Taken" in Month view (log 113), Team performance Overview tables (114), DM team count popout (116),
 Update-project design/development days (117), Deadlines tables and stage deadlines (110), Reviews tab suggestions and Zoho send (96, 105, 106), Presets charts (97), Cost vs Earning.
 

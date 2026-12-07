@@ -237,7 +237,10 @@ export function planImport(input: PlanInput): ImportPlan {
   for (const group of groups.values()) {
     const kept: PlannedEntry[] = [];
     for (const e of group) {
-      const dup = kept.find((k) => k.minutes === e.minutes && (k.messageExternalId !== e.messageExternalId || k.spaceExternalId !== e.spaceExternalId));
+      // Compared on the whole report (OFF + ON): an ON-timer-only report has 0 OFF minutes, so two different ON-only reports of one day
+      // (Rupali, Janell Saverin, Dec 2026) must not look identical.
+      const total = (x: PlannedEntry) => x.minutes + (x.reportedOnTimerMinutes ?? 0);
+      const dup = kept.find((k) => total(k) === total(e) && (k.messageExternalId !== e.messageExternalId || k.spaceExternalId !== e.spaceExternalId));
       if (dup) {
         e.notes.push("DUPLICATE_POST");
         e.state = "REJECTED";

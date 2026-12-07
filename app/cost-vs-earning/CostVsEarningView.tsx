@@ -7,7 +7,19 @@ import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { costVsEarning, totalRow, type CostBasis, type CostVsEarningRow } from "@/lib/themes/costVsEarning";
 
-type CostsData = { themes: { themeId: string; name: string; live: boolean; cost: { total: number }; byMonth: { month: string; cost: number }[] }[] };
+type Lines = { build: number; presets: number; updates: number };
+type CostsData = {
+  themes: {
+    themeId: string;
+    name: string;
+    live: boolean;
+    cost: Lines & { total: number };
+    unpricedHours: number;
+    fixedDays: number;
+    byMonth: { month: string; cost: number }[];
+    monthLines: (Lines & { month: string })[];
+  }[];
+};
 type SalesData = { months: string[]; themeMonths: { themeId: string; themeName: string; month: string; net: number }[] };
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -52,7 +64,17 @@ export function CostVsEarningView() {
     () =>
       costs.data && sales.data
         ? costVsEarning(
-            costs.data.themes.map((t) => ({ themeId: t.themeId, name: t.name, live: t.live, total: t.cost.total, byMonth: t.byMonth })),
+            costs.data.themes.map((t) => ({
+              themeId: t.themeId,
+              name: t.name,
+              live: t.live,
+              total: t.cost.total,
+              lines: { build: t.cost.build, presets: t.cost.presets, updates: t.cost.updates },
+              unpricedHours: t.unpricedHours,
+              fixedDays: t.fixedDays,
+              byMonth: t.byMonth,
+              monthLines: t.monthLines,
+            })),
             sales.data.themeMonths,
             { from: from || null, to: to || null, inrPerUsd: rate, basis }
           )
@@ -75,13 +97,25 @@ export function CostVsEarningView() {
       ),
       sortValue: (r) => r.name.toLowerCase(),
     },
+    ...(["build", "presets", "updates"] as const).map((k): TableColumn<CostVsEarningRow> => ({
+      key: k,
+      header: k === "build" ? "Theme build" : k === "presets" ? "Presets" : "Updates",
+      render: (r) => (r.linesUsd[k] > 0 ? <span className="tabular-nums">{usd.format(r.linesUsd[k])}</span> : <span className="text-zinc-400">—</span>),
+      sortValue: (r) => r.linesUsd[k],
+      className: "text-right",
+    })),
     {
       key: "cost",
-      header: basis === "all" ? "Cost to make" : "Cost in period",
+      header: basis === "all" ? "Total cost" : "Total cost in period",
       render: (r) => (
         <span className="tabular-nums">
-          {usd.format(r.costUsd)}
+          <span className="font-semibold">{usd.format(r.costUsd)}</span>
           <span className="block text-xs text-zinc-500">{inr.format(r.costInr)}</span>
+          {(r.unpricedHours > 0 || r.fixedDays > 0) && (
+            <span className="block text-xs text-status-warning-text" title="Work with no salary entered, or days entered by hand with no person, is not priced">
+              {[r.unpricedHours > 0 ? `${r.unpricedHours} h not priced` : "", r.fixedDays > 0 ? `${r.fixedDays} d unpriced` : ""].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </span>
       ),
       sortValue: (r) => r.costUsd,
@@ -197,9 +231,10 @@ export function CostVsEarningView() {
           <Card>
             <ResponsiveTable columns={columns} rows={rows} rowKey={(r) => r.themeId} emptyMessage="No cost or sales found for this period." />
             <p className="mt-3 text-xs text-zinc-500">
-              Cost = reported hours x each person&apos;s hourly cost (salary / 221 h) plus any per-live commission, in INR, converted at {rate} INR per USD.
-              Earned = the net share column of the sales sheets (sales minus refunds, after the store&apos;s fee). A theme with no salary data shows a low cost,
-              not zero hours.
+              Cost = everything the theme took: theme build, preset work and update work, each at the reporter&apos;s hourly cost (salary / 221 h) plus any
+              per-live commission, in INR, converted at {rate} INR per USD. Earned = the net share column of the sales sheets (sales minus refunds, after the
+              store&apos;s fee). Work with no salary entered, and old days entered by hand with no person, are not priced (shown in orange), so a theme built
+              before reports began shows a low cost.
             </p>
           </Card>
         </>

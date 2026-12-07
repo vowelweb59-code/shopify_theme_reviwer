@@ -125,6 +125,7 @@ export async function GET() {
           unpricedHours: 0,
           people: [],
           byMonth: [],
+          monthLines: [],
           rework: null,
         }),
         rejections: rejections.get(id) ?? 0,
