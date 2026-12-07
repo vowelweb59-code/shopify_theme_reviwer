@@ -5,6 +5,8 @@ import { Card, CardHeader } from "@/app/_components/ui/Card";
 import { Tabs } from "@/app/_components/ui/Tabs";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { useApi } from "@/app/analytics/_components/useApi";
+import { CostExtrasPanel, type ExtrasData } from "./CostExtrasPanel";
+import { costExtras } from "@/lib/themes/costExtras";
 import { costVsEarning, totalRow, type CostBasis, type CostVsEarningRow } from "@/lib/themes/costVsEarning";
 
 type Lines = { build: number; presets: number; updates: number };
@@ -20,7 +22,7 @@ type CostsData = {
     monthLines: (Lines & { month: string })[];
   }[];
 };
-type SalesData = { months: string[]; themeMonths: { themeId: string; themeName: string; month: string; net: number }[] };
+type SalesData = { months: string[]; themeMonths: { themeId: string; themeName: string; month: string; net: number; netSales: number }[] };
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
@@ -48,6 +50,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "go
 export function CostVsEarningView() {
   const costs = useApi<CostsData>("/api/costs");
   const sales = useApi<SalesData>("/api/sales/summary");
+  const extras = useApi<ExtrasData>("/api/cost-extras");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [basis, setBasis] = useState<CostBasis>("all");
@@ -60,6 +63,19 @@ export function CostVsEarningView() {
   }, []);
 
   const months = useMemo(() => [...(sales.data?.months ?? [])].sort(), [sales.data]);
+  const extrasMap = useMemo(() => {
+    if (!sales.data || !extras.data) return undefined;
+    const s = extras.data.settings;
+    return costExtras({
+      sales: sales.data.themeMonths.map((m) => ({ themeId: m.themeId, month: m.month, netSales: m.netSales })),
+      adSpend: extras.data.adSpend.map((a) => ({ themeId: a.themeId, month: a.month, usd: a.amountUsd })),
+      adsManagerThemeIds: new Set(s.adsManagerThemeIds ?? extras.data.defaultAdsManagerThemeIds),
+      adsManagerMonthlyUsd: (s.adsManagerMonthlyInr ?? 0) / rate,
+      commissionPerSaleUsd: (s.commissionPerSaleInr ?? 0) / rate,
+      from: from || null,
+      to: to || null,
+    });
+  }, [sales.data, extras.data, rate, from, to]);
   const rows = useMemo(
     () =>
       costs.data && sales.data
@@ -76,10 +92,10 @@ export function CostVsEarningView() {
               monthLines: t.monthLines,
             })),
             sales.data.themeMonths,
-            { from: from || null, to: to || null, inrPerUsd: rate, basis }
+            { from: from || null, to: to || null, inrPerUsd: rate, basis, extras: extrasMap }
           )
         : [],
-    [costs.data, sales.data, from, to, rate, basis]
+    [costs.data, sales.data, from, to, rate, basis, extrasMap]
   );
   const total = useMemo(() => totalRow(rows), [rows]);
 
@@ -104,13 +120,26 @@ export function CostVsEarningView() {
       sortValue: (r) => r.linesUsd[k],
       className: "text-right",
     })),
+    ...(
+      [
+        ["adsUsd", "Google Ads"],
+        ["adsManagerUsd", "Ads work"],
+        ["commissionUsd", "Commission"],
+      ] as const
+    ).map(([k, header]): TableColumn<CostVsEarningRow> => ({
+      key: k,
+      header,
+      render: (r) => (r[k] !== 0 ? <span className="tabular-nums">{usd.format(r[k])}</span> : <span className="text-zinc-400">—</span>),
+      sortValue: (r) => r[k],
+      className: "text-right",
+    })),
     {
       key: "cost",
       header: basis === "all" ? "Total cost" : "Total cost in period",
       render: (r) => (
         <span className="tabular-nums">
-          <span className="font-semibold">{usd.format(r.costUsd)}</span>
-          <span className="block text-xs text-zinc-500">{inr.format(r.costInr)}</span>
+          <span className="font-semibold">{usd.format(r.totalUsd)}</span>
+          <span className="block text-xs text-zinc-500">{inr.format(Math.round(r.totalUsd * rate))}</span>
           {(r.unpricedHours > 0 || r.fixedDays > 0) && (
             <span className="block text-xs text-status-warning-text" title="Work with no salary entered, or days entered by hand with no person, is not priced">
               {[r.unpricedHours > 0 ? `${r.unpricedHours} h not priced` : "", r.fixedDays > 0 ? `${r.fixedDays} d unpriced` : ""].filter(Boolean).join(" · ")}
@@ -118,7 +147,7 @@ export function CostVsEarningView() {
           )}
         </span>
       ),
-      sortValue: (r) => r.costUsd,
+      sortValue: (r) => r.totalUsd,
       className: "text-right",
     },
     {
@@ -155,7 +184,7 @@ export function CostVsEarningView() {
   ];
 
   const loading = costs.loading || sales.loading;
-  const error = costs.error ?? sales.error;
+  const error = costs.error ?? sales.error ?? extras.error;
   const select = "rounded-md border border-border-subtle bg-surface px-2 py-1 text-sm";
 
   return (
@@ -217,6 +246,7 @@ export function CostVsEarningView() {
         </div>
       </Card>
 
+      {extras.data && <CostExtrasPanel key={JSON.stringify(extras.data.settings) + extras.data.adSpend.length} data={extras.data} onChanged={extras.reload} />}
       {error && <p className="text-sm text-status-danger-text">{error}</p>}
       {loading && !rows.length ? (
         <p className="text-sm text-zinc-500">Loading…</p>
@@ -231,10 +261,11 @@ export function CostVsEarningView() {
           <Card>
             <ResponsiveTable columns={columns} rows={rows} rowKey={(r) => r.themeId} emptyMessage="No cost or sales found for this period." />
             <p className="mt-3 text-xs text-zinc-500">
-              Cost = everything the theme took: theme build, preset work and update work, each at the reporter&apos;s hourly cost (salary / 221 h) plus any
-              per-live commission, in INR, converted at {rate} INR per USD. Earned = the net share column of the sales sheets (sales minus refunds, after the
-              store&apos;s fee). Work with no salary entered, and old days entered by hand with no person, are not priced (shown in orange), so a theme built
-              before reports began shows a low cost.
+              Cost = everything the theme took: theme build, preset work and update work (all cost to make, or only what was worked in the period), plus the
+              sales period&apos;s Google Ads spend, the ads manager&apos;s share and the commission (always for the period). Hours are each at the
+              reporter&apos;s hourly cost (salary / 221 h) plus any per-live commission, in INR, converted at {rate} INR per USD. Earned = the net share column
+              of the sales sheets (sales minus refunds, after the store&apos;s fee). Work with no salary entered, and old days entered by hand with no person,
+              are not priced (shown in orange), so a theme built before reports began shows a low cost.
             </p>
           </Card>
         </>

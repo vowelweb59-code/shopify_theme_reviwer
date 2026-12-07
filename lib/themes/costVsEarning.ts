@@ -2,6 +2,8 @@
 // Cost is in INR (salary based, lib/projects/cost.ts); earning is the developer's net share of the sales in USD (Sales page "Net"). The
 // two are put in one currency with an exchange rate the person can change.
 
+import type { Extras } from "./costExtras";
+
 export type Lines = { build: number; presets: number; updates: number };
 export type CostInput = {
   themeId: string;
@@ -26,6 +28,12 @@ export type CostVsEarningRow = {
   /** Cost in INR: all time, or only the months of the sales period. */
   costInr: number;
   costUsd: number;
+  /** Google Ads spend, the ads manager's share and the owner's commission in the sales period (USD); 0 without settings or data. */
+  adsUsd: number;
+  adsManagerUsd: number;
+  commissionUsd: number;
+  /** Everything: costUsd (hours) + ads + ads manager + commission. Earned minus cost and the return use this. */
+  totalUsd: number;
   /** Cost in USD by kind of work, for the same basis as costUsd. */
   linesUsd: Lines;
   unpricedHours: number;
@@ -43,7 +51,7 @@ const inRange = (month: string, from: string | null, to: string | null) => (!fro
 export function costVsEarning(
   costs: CostInput[],
   earnings: EarnInput[],
-  opts: { from: string | null; to: string | null; inrPerUsd: number; basis: CostBasis }
+  opts: { from: string | null; to: string | null; inrPerUsd: number; basis: CostBasis; extras?: Map<string, Extras> }
 ): CostVsEarningRow[] {
   const rate = opts.inrPerUsd > 0 ? opts.inrPerUsd : 1;
   const earned = new Map<string, { name: string; net: number }>();
@@ -54,7 +62,8 @@ export function costVsEarning(
     earned.set(e.themeId, cur);
   }
   const costById = new Map(costs.map((c) => [c.themeId, c]));
-  const ids = new Set([...costById.keys(), ...earned.keys()]);
+  const extras = opts.extras ?? new Map<string, Extras>();
+  const ids = new Set([...costById.keys(), ...earned.keys(), ...extras.keys()]);
   const rows: CostVsEarningRow[] = [];
   for (const id of ids) {
     const c = costById.get(id);
@@ -72,7 +81,9 @@ export function costVsEarning(
               presets: 0,
               updates: 0,
             });
-    if (costInr === 0 && earnedUsd === 0) continue;
+    const x = extras.get(id) ?? { adsUsd: 0, adsManagerUsd: 0, commissionUsd: 0, commissionSales: 0 };
+    const totalUsd = round2(costUsd + x.adsUsd + x.adsManagerUsd + x.commissionUsd);
+    if (costInr === 0 && earnedUsd === 0 && totalUsd === 0) continue;
     rows.push({
       themeId: id,
       name: c?.name ?? earned.get(id)?.name ?? "Theme",
@@ -83,9 +94,13 @@ export function costVsEarning(
       unpricedHours: c?.unpricedHours ?? 0,
       fixedDays: c?.fixedDays ?? 0,
       earnedUsd,
-      resultUsd: round2(earnedUsd - costUsd),
-      returnPct: costUsd > 0 ? Math.round((earnedUsd / costUsd) * 100) : null,
-      state: costInr === 0 ? "no_cost" : earnedUsd === 0 ? "no_sales" : earnedUsd >= costUsd ? "paid_back" : "not_yet",
+      adsUsd: x.adsUsd,
+      adsManagerUsd: x.adsManagerUsd,
+      commissionUsd: x.commissionUsd,
+      totalUsd,
+      resultUsd: round2(earnedUsd - totalUsd),
+      returnPct: totalUsd > 0 ? Math.round((earnedUsd / totalUsd) * 100) : null,
+      state: totalUsd === 0 ? "no_cost" : earnedUsd === 0 ? "no_sales" : earnedUsd >= totalUsd ? "paid_back" : "not_yet",
     });
   }
   return rows.sort((a, b) => b.resultUsd - a.resultUsd || a.name.localeCompare(b.name));
@@ -93,7 +108,7 @@ export function costVsEarning(
 
 export function totalRow(rows: CostVsEarningRow[]) {
   const costInr = rows.reduce((n, r) => n + r.costInr, 0);
-  const costUsd = round2(rows.reduce((n, r) => n + r.costUsd, 0));
+  const costUsd = round2(rows.reduce((n, r) => n + r.totalUsd, 0));
   const earnedUsd = round2(rows.reduce((n, r) => n + r.earnedUsd, 0));
   return { costInr, costUsd, earnedUsd, resultUsd: round2(earnedUsd - costUsd), returnPct: costUsd > 0 ? Math.round((earnedUsd / costUsd) * 100) : null };
 }

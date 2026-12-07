@@ -238,6 +238,10 @@ in the app, so its 60 min waits in Review (UNKNOWN_CLIENT)** (known: auto-create
 **Found and fixed 2026-12-07 (not yet deployed)**: the duplicate rule in `planImport` step 3 compared only the OFF minutes, so two different ON-timer-only reports of one person, client and day (0 OFF minutes each) looked identical and the
 second was rejected as DUPLICATE_POST; it now compares OFF + ON (test in `import-plan.test.ts`). The owner saw Janell Saverin's 1:00 not counted: this is the likely cause, confirmed only after the live read-out above and a re-read
 (the 15-minute sync re-reads this and last month after deploy). HeadsetGallery x Shopify stays in Review until it has a client + project (needs the Upwork profile).
+**Cost vs Earning, extra costs (owner 2026-12-07)**: three more cost columns, always for the chosen sales period (`lib/themes/costExtras.ts`, tests): **Google Ads** spend per theme and month (table `ad_spend`, typed on the page for now; Google Ads
+is NOT connected: that needs a Google Ads developer token, the Ads scope and a campaign-to-theme mapping, to be done with the owner); **Ads work** = the ads manager's monthly pay split each month by each theme's ad spend over the Vowel Web
+themes sold before Voltix (default list, editable on the page; equal split over themes that sold when no spend is recorded; other themes' ads are run by the owner, so only their spend counts); **Commission** = a fixed INR amount per net sale
+on every theme except the sales of its first month with sales (refunds subtract). The amounts (monthly pay, commission) are saved in the database through the page (`cost_settings`, `/api/cost-extras`), never in the code. Not seen on live data.
 **Cost vs Earning** now shows Theme build, Presets and Updates columns (all included in the total; `monthLines` added to `computeThemeCosts`) and flags unpriced hours / days.
 
 **Verify (built, not seen on live data or in a browser)**: overview "Taken" in Month view (log 113), Team performance Overview tables (114), DM team count popout (116),
