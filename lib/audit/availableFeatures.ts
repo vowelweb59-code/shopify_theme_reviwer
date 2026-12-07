@@ -196,7 +196,7 @@ export function featureStatus(
   // Seeing the feature's markup on the live demo store confirms it whatever the code detector or the listing said. Not seeing it
   // proves nothing (it may sit behind a click or on another template), so it never lowers a status.
   if (liveFeatureIds && LIVE_CHECKABLE.has(feature.id) && liveFeatureIds.has(feature.id)) return "detected";
-  const themeStoreConfirms = themeStoreLabels?.has(feature.label.toLowerCase()) ?? false;
+  const themeStoreConfirms = listingHasFeature(feature, themeStoreLabels);
   if (feature.pointIds.length > 0) {
     const relevant = feature.pointIds.map((id) => detections.get(id)).filter((v): v is boolean => v !== undefined);
     if (relevant.length > 0) {
@@ -221,6 +221,17 @@ export function featureSources(
   return {
     code: relevant.length === 0 ? null : relevant.some(Boolean),
     live: liveFeatureIds && LIVE_CHECKABLE.has(feature.id) ? liveFeatureIds.has(feature.id) : null,
-    store: themeStoreLabels?.has(feature.label.toLowerCase()) ?? false,
+    store: listingHasFeature(feature, themeStoreLabels),
   };
+}
+
+/**
+ * Whether the Theme Store listing names this feature. The catalog label can carry a note the listing does not ("Quantity pricing (Shopify
+ * Plus)" is listed as "Quantity pricing"), so the label is also tried without a trailing parenthesis. Checked against the live listings of all
+ * 11 themes on 2026-12-07: this was the only catalog label that never matched.
+ */
+export function listingHasFeature(feature: AvailableFeature, themeStoreLabels?: Set<string>): boolean {
+  if (!themeStoreLabels) return false;
+  const label = feature.label.toLowerCase();
+  return themeStoreLabels.has(label) || themeStoreLabels.has(label.replace(/\s*\([^)]*\)\s*$/, ""));
 }
