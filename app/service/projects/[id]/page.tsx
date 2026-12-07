@@ -52,6 +52,8 @@ export default async function ServiceProjectPage({
     ])
   );
   const managers = assignments.filter((a) => a.assignmentRole === "MANAGER");
+  // Every Digital Marketing project is managed by the owner (2026-12-07), so a project with no manager assigned shows him.
+  const DEFAULT_MANAGER = "Huzefa Kapadia";
   const team = assignments.filter((a) => a.assignmentRole === "EMPLOYEE");
   const base = `/service/projects/${project.id}`;
   const q = (on?: string, h = teamOnly, m = byMonth) => {
@@ -325,7 +327,7 @@ export default async function ServiceProjectPage({
 
               <Card title="People">
                 <div className="-my-2 divide-y divide-border-subtle">
-                  <PeopleLine role="Project manager" names={managers.map((m) => m.user.displayName)} empty="Unassigned" />
+                  <PeopleLine role="Project manager" names={managers.length ? managers.map((m) => m.user.displayName) : [DEFAULT_MANAGER]} empty="Unassigned" />
                   <PeopleLine role="Business analyst" names={uniqueBa(details.businessAnalysts.map((x) => x.name))} empty="None listed" />
                   <PeopleLine role="Business developer" names={uniqueBd(details.businessDevelopers.map((x) => x.name))} empty="None listed" />
                   <PeopleLine role="Executives" names={details.executives.map((x) => x.name)} empty="None listed" />
