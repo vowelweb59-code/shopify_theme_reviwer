@@ -6,9 +6,9 @@ open item changes. Keep it short: a new decision is one or two lines here, not a
 
 - **Full history**: `docs/archive/DECISIONS-LOG.md` is the old chronological log (items 1 to 118, frozen 2026-12-07). This file quotes
   its item numbers ("log 79") so the reasoning, live numbers and commands can be looked up there. It is not imported into context.
-- **Where the project lives (changed 2026-12-07)**: the OneDrive copy was wiped by sync (source files, `.git` internals, `.env*` files). The working copy is now a
-  fresh clone at **`C:\dev\shopify-theme-auditor`** (outside OneDrive; keep it there). The OneDrive folder is stale: do not work in it. `.env.local`,
-  `.env.production.local` and `backups/` were not in git and are gone from it: restore them from the OneDrive recycle bin / version history, or recreate (`.env.example` lists the names).
+- **Where the project lives (changed 2026-12-08)**: the working copy is **`C:\dev\shopify-theme-auditor`** on the owner's machine, outside OneDrive. Nothing depends on OneDrive:
+  the owner pushes from this copy to GitHub (`master`) and Render deploys from there. The old OneDrive folder is abandoned (do not work in it). `.env.local`,
+  `.env.production.local` and `backups/` are not in git: keep them in this folder (`.env.example` lists the names).
 - **State at 2026-12-07**: origin/master at C630 plus the work in section 7.
 
 ## 1. What the app is
@@ -81,7 +81,7 @@ Tests: Vitest, pure rules beside their code (`*.test.ts`, ~1,300 tests); Mongo i
 | Sales Google Sheets                                                                 | daily                                                                                            | `lib/sales/scheduler.ts`                             |
 | **Live Project Chat Summary job**                                                   | **on the owner's PC**, Windows task "Live Project Chat Summary", 8:00 then every 2 h until 22:00 | `scripts/space-daily.ts` (+ `.cmd`, `-schedule.ps1`) |
 
-The PC job's paths (`~/space-scan/`, the scheduled task's script path) may still point at the old OneDrive folder: re-run `scripts/space-daily-schedule.ps1` from the new location.
+The PC job's paths (`~/space-scan/`, the scheduled task's script path) must point at `C:\dev\shopify-theme-auditor`: re-run `scripts/space-daily-schedule.ps1` from there if it still uses the old path.
 
 ## 3. Google connections
 
@@ -213,7 +213,7 @@ graphify (and its git hooks), `scripts/archive/` one-offs, the Duplicate project
 
 **Owner to do**
 
-1. **Recover the OneDrive-only files**: `.env.local`, `.env.production.local`, `backups/` (OneDrive recycle bin or version history), copy the env files into `C:\dev\shopify-theme-auditor`. Move the project out of OneDrive for good, or exclude it from sync.
+1. **Env files and backups** (`.env.local`, `.env.production.local`, `backups/`) must exist in `C:\dev\shopify-theme-auditor`; recreate or copy them in if missing. The old OneDrive folder can be deleted once nothing is needed from it.
 2. Check Render deployed the latest push; then **re-read older months** for log 118: `service-reread-stored.ts --from=2023-06` (dry run), then `--apply`.
 3. Drop the attendance collections: `scripts/drop-unused-collections.ts` (dry run, then `--apply`; removes `attendancemessages`, `attendancesyncs`).
 4. Team page (Product Team > Team) after the deploy: Ghanshyam = Department WordPress; Payal Thakur = Left on 2026-11-01; Aaquib Iqbal = Left on 2026-12-12; Arti Mishra = Left on her last report day.
