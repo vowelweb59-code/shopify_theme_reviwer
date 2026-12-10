@@ -1,9 +1,13 @@
 import { AdsCampaignMap } from "@/models/ads-campaign-map";
 import { AdsConnection } from "@/models/ads-connection";
-import { AdSpend } from "@/models/cost-settings";
+import { AdSpend, CostSettings } from "@/models/cost-settings";
 import { FxRate } from "@/models/fx-rate";
 import { Theme } from "@/models/theme";
 import { adsAccessToken, hasDeveloperToken, loadAdsConnection, listAdsAccounts, type AdsAccount } from "@/lib/ads/googleAds";
+import { accountsFromSheetRows } from "@/lib/ads/sheetSpend";
+import { serviceChatGet, serviceChatToken } from "@/lib/service/chat/google";
+import { serviceRefreshToken } from "@/lib/service/chat/sync";
+import { spreadsheetIdFromUrl } from "@/lib/sales/sheetUrl";
 import { makeRateFor } from "@/lib/themes/fxRates";
 import { mapAdsToThemes, type AdsRow } from "@/lib/themes/googleAdsReport";
 
@@ -167,6 +171,11 @@ export async function syncAdsSpend(sinceMonth: string, fetcher: typeof fetch = f
     }
   }
 
+  return storeSpend(accounts, sinceMonth, problems, "api");
+}
+
+/** Puts accounts' spend in USD, gives each campaign to a theme and replaces the stored Google Ads rows from `sinceMonth` on. Shared by the API and the sheet source. */
+export async function storeSpend(accounts: AccountSpend[], sinceMonth: string, problems: string[], source: "api" | "sheet"): Promise<AdsSyncResult> {
   const fx = await FxRate.find().sort({ month: -1 }).select("month inrPerUsd").lean<{ month: string; inrPerUsd: number }[]>();
   const rateFor = makeRateFor(fx, fx[0]?.inrPerUsd ?? 86);
   const { rows, skipped } = usdRows(accounts, rateFor);
@@ -201,6 +210,25 @@ export async function syncAdsSpend(sinceMonth: string, fetcher: typeof fetch = f
     unmapped: mapped.unmapped.map((u) => ({ campaign: u.campaign, usd: round2(u.cost), reason: u.reason })),
     problems,
   };
-  await AdsConnection.updateOne({ key: "ads" }, { $set: { lastSyncAt: new Date(), lastResult: result, lastError: problems.length ? problems[0] : null } });
+  await CostSettings.updateOne({ key: "main" }, { $set: { adsLastSyncAt: new Date(), adsLastSource: source, adsLastResult: result } }, { upsert: true });
+  if (source === "api") await AdsConnection.updateOne({ key: "ads" }, { $set: { lastError: problems.length ? problems[0] : null } });
   return result;
+}
+
+/** Reads the spend sheet a Google Ads script fills (Settings > Google Ads > "Spend sheet") and stores it like the API read. */
+export async function syncAdsSpendFromSheet(): Promise<AdsSyncResult> {
+  const settings = await CostSettings.findOne({ key: "main" }).select("adsSheetUrl").lean<{ adsSheetUrl?: string | null } | null>();
+  const id = settings?.adsSheetUrl ? spreadsheetIdFromUrl(settings.adsSheetUrl) : null;
+  if (!id) throw new Error("No spend sheet address is saved.");
+  const token = await serviceChatToken(await serviceRefreshToken());
+  const base = "https://sheets.googleapis.com/v4/spreadsheets";
+  const meta = await serviceChatGet<{ sheets?: { properties?: { title?: string } }[] }>(token, `${base}/${id}?fields=sheets.properties.title`);
+  const titles = (meta.sheets ?? []).map((s) => s.properties?.title).filter((t): t is string => !!t);
+  const title = titles.includes("Spend") ? "Spend" : titles[0];
+  if (!title) throw new Error("The sheet has no tab.");
+  const values = await serviceChatGet<{ values?: unknown[][] }>(token, `${base}/${id}/values/${encodeURIComponent(title)}?majorDimension=ROWS`);
+  const { accounts, sinceMonth, skipped } = accountsFromSheetRows(values.values ?? []);
+  if (!sinceMonth) throw new Error("The sheet has a header but no spend rows yet. Run the script in Google Ads first.");
+  const problems = skipped > 0 ? [`${skipped} row(s) in the sheet could not be read and were skipped.`] : [];
+  return storeSpend(accounts, sinceMonth, problems, "sheet");
 }

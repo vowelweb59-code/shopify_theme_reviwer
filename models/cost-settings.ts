@@ -11,6 +11,12 @@ const costSettingsSchema = new Schema(
     commissionPerSaleInr: { type: Number, default: null },
     /** Themes the ads manager works on; null = the default rule (Vowel Web themes sold before Voltix). */
     adsManagerThemeIds: { type: [Schema.Types.ObjectId], default: null },
+    /** The Google Sheet a Google Ads script writes campaign spend into (lib/ads/sheetSpend.ts); read daily, no Google Ads developer token needed. */
+    adsSheetUrl: { type: String, default: null },
+    /** The last Google Ads spend read, from either source (lib/ads/spend.ts): when, which source, what it wrote and what it could not place. */
+    adsLastSyncAt: { type: Date, default: null },
+    adsLastSource: { type: String, enum: ["api", "sheet", null], default: null },
+    adsLastResult: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true, collection: "cost_settings" }
 );

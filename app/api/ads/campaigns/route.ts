@@ -2,21 +2,28 @@ import { NextResponse } from "next/server";
 import { invalidIdResponse, isValidObjectId } from "@/lib/api/validation";
 import { connectToDatabase } from "@/lib/db/connect";
 import { AdsCampaignMap } from "@/models/ads-campaign-map";
-import { AdsConnection } from "@/models/ads-connection";
+import { CostSettings } from "@/models/cost-settings";
 import { Theme } from "@/models/theme";
 
 // GET: the campaigns the last sync could not place on a theme, the hand mappings, and the themes to pick from.
 export async function GET() {
   await connectToDatabase();
-  const [conn, maps, themes] = await Promise.all([
-    AdsConnection.findOne({ key: "ads" })
-      .select("lastResult lastSyncAt")
-      .lean<{ lastResult?: { unmapped?: unknown[] } | null; lastSyncAt?: Date | null } | null>(),
+  const [settings, maps, themes] = await Promise.all([
+    CostSettings.findOne({ key: "main" }).select("adsLastResult adsLastSyncAt adsLastSource adsSheetUrl").lean<{
+      adsLastResult?: { unmapped?: unknown[] } | null;
+      adsLastSyncAt?: Date | null;
+      adsLastSource?: string | null;
+      adsSheetUrl?: string | null;
+    } | null>(),
     AdsCampaignMap.find().sort({ text: 1 }).lean<{ _id: unknown; text: string; themeId: unknown }[]>(),
     Theme.find().select("name").sort({ name: 1 }).lean<{ _id: unknown; name: string }[]>(),
   ]);
   return NextResponse.json({
-    unmapped: conn?.lastResult?.unmapped ?? [],
+    unmapped: settings?.adsLastResult?.unmapped ?? [],
+    lastResult: settings?.adsLastResult ?? null,
+    lastSyncAt: settings?.adsLastSyncAt ?? null,
+    lastSource: settings?.adsLastSource ?? null,
+    sheetUrl: settings?.adsSheetUrl ?? null,
     maps: maps.map((m) => ({ id: String(m._id), text: m.text, themeId: String(m.themeId) })),
     themes: themes.map((t) => ({ themeId: String(t._id), name: t.name })),
   });

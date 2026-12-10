@@ -23,10 +23,15 @@ type Status = {
   email?: string;
   error?: string;
   accounts?: Account[];
-  lastSyncAt?: string | null;
-  lastResult?: SyncResult | null;
 };
-type Campaigns = { unmapped: SyncResult["unmapped"]; maps: { id: string; text: string; themeId: string }[]; themes: { themeId: string; name: string }[] };
+type Campaigns = {
+  lastResult: SyncResult | null;
+  lastSyncAt: string | null;
+  lastSource: "api" | "sheet" | null;
+  unmapped: SyncResult["unmapped"];
+  maps: { id: string; text: string; themeId: string }[];
+  themes: { themeId: string; name: string }[];
+};
 
 const when = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "never";
@@ -44,6 +49,9 @@ export function GoogleAdsPanel() {
   const q = useSearchParams();
   const status = useApi<Status>("/api/ads");
   const campaigns = useApi<Campaigns>("/api/ads/campaigns");
+  const sheet = useApi<{ sheetUrl: string | null; script: string }>("/api/ads/sheet");
+  const [sheetUrl, setSheetUrl] = useState<string | null>(null);
+  const sheetValue = sheetUrl ?? sheet.data?.sheetUrl ?? "";
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [pick, setPick] = useState<Record<string, string>>({});
@@ -66,6 +74,19 @@ export function GoogleAdsPanel() {
       reloadAll();
     }
   };
+  const readSheet = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = (await send("POST", "/api/ads/sheet")) as { result: SyncResult };
+      setMsg(`Read the sheet: ${r.result.accounts} account(s), ${r.result.rowsWritten} theme-months, ${usd.format(r.result.totalUsd)}.`);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Failed.");
+    } finally {
+      setBusy(false);
+      reloadAll();
+    }
+  };
   const place = async (campaign: string) => {
     const themeId = pick[campaign];
     if (!themeId) return;
@@ -79,14 +100,13 @@ export function GoogleAdsPanel() {
   };
 
   const outcome = q.get("ads");
-  const last = s?.lastResult;
+  const last = campaigns.data?.lastResult ?? null;
 
   return (
     <div className="flex flex-col gap-6">
       <p className="max-w-3xl text-sm text-zinc-500">
-        Reads each Google Ads account the connected Google user can open (including the client accounts under a manager account), once a day for the last 3
-        months, and fills the Google Ads column of Cost vs Earning. A campaign goes to the one theme whose name is in its name; the others are listed below to
-        place by hand. Accounts billed in USD or INR are read (INR at each month&apos;s rate on the 7th).
+        Fills the Google Ads column of Cost vs Earning. A campaign goes to the one theme whose name is in its name; the others are listed below to place by
+        hand. Accounts billed in USD or INR are read (INR at each month&apos;s rate on the 7th).
       </p>
       {outcome === "connected" && (
         <p role="status" className="rounded-md bg-status-pass-bg p-3 text-sm text-status-pass-text">
@@ -98,6 +118,65 @@ export function GoogleAdsPanel() {
           {q.get("adsError")}
         </p>
       )}
+
+      <Card>
+        <CardHeader
+          title="Spend sheet (no developer token needed)"
+          description="A short script inside Google Ads writes campaign cost by month into a Google Sheet; the app reads that sheet every day. Works today, without waiting for Google's developer-token approval."
+        />
+        <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
+          <li>
+            Create an empty Google Sheet and share it with the Google account connected under Settings &gt; Service Chat (viewer is enough). Paste its address
+            below and Save.
+          </li>
+          <li>
+            In Google Ads open the <b>manager account</b> (to cover every account under it) &gt; Tools &gt; Bulk actions &gt; Scripts &gt; New script. Paste the
+            script below, replace PASTE_THE_SHEET_ADDRESS_HERE with the same address, Authorize and Run once.
+          </li>
+          <li>Check the &quot;Spend&quot; tab filled, set the script&apos;s frequency to Daily, then press Read sheet now here.</li>
+        </ol>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            className={`${select} min-w-72 flex-1`}
+            placeholder="https://docs.google.com/spreadsheets/d/…"
+            value={sheetValue}
+            onChange={(e) => setSheetUrl(e.target.value)}
+            aria-label="Spend sheet address"
+          />
+          <Button
+            variant="secondary"
+            onClick={async () => {
+              try {
+                await send("PUT", "/api/ads/sheet", { url: sheetValue });
+                setMsg("Sheet address saved.");
+                setSheetUrl(null);
+                sheet.reload();
+              } catch (e) {
+                setMsg(e instanceof Error ? e.message : "Failed.");
+              }
+            }}
+          >
+            Save
+          </Button>
+          <Button onClick={readSheet} loading={busy} disabled={!sheet.data?.sheetUrl}>
+            Read sheet now
+          </Button>
+          {msg && <span className="text-xs text-zinc-500">{msg}</span>}
+        </div>
+        {sheet.data && (
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm text-primary">Google Ads script to paste</summary>
+            <div className="mt-2 flex flex-col gap-2">
+              <div>
+                <Button size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(sheet.data!.script).then(() => setMsg("Script copied."))}>
+                  Copy script
+                </Button>
+              </div>
+              <pre className="max-h-80 overflow-auto rounded-md bg-surface-muted p-3 text-xs">{sheet.data.script}</pre>
+            </div>
+          </details>
+        )}
+      </Card>
 
       <Card>
         <CardHeader title="Connection" />
@@ -118,7 +197,7 @@ export function GoogleAdsPanel() {
             <p>
               Connected as <span className="font-medium">{s.email}</span>.
             </p>
-            <p className="text-zinc-500">Last read: {when(s.lastSyncAt)}</p>
+            <p className="text-zinc-500">Last read: {when(campaigns.data?.lastSyncAt)}</p>
             {s.error && <p className="text-status-fail-text">{s.error}</p>}
           </div>
         ) : s?.error ? (
@@ -180,7 +259,7 @@ export function GoogleAdsPanel() {
         <Card>
           <CardHeader
             title="Last read"
-            description={`${when(last.at)} · from ${last.sinceMonth} · ${last.accounts} account(s) · ${last.rowsWritten} theme-months · ${usd.format(last.totalUsd)}`}
+            description={`${when(last.at)} · ${campaigns.data?.lastSource === "sheet" ? "from the spend sheet" : "from the API"} · from ${last.sinceMonth} · ${last.accounts} account(s) · ${last.rowsWritten} theme-months · ${usd.format(last.totalUsd)}`}
           />
           {last.problems.length > 0 && (
             <ul className="mb-3 list-disc space-y-1 pl-5 text-sm text-status-warning-text">

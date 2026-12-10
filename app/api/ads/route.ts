@@ -13,7 +13,7 @@ export async function GET() {
   if (!connection) return NextResponse.json({ ...base, connected: false });
   if (connection.status !== "active")
     return NextResponse.json({ ...base, connected: false, email: connection.email, error: connection.lastError ?? "Google access was removed. Reconnect." });
-  const status = { ...base, connected: true, email: connection.email, lastSyncAt: connection.lastSyncAt ?? null, lastResult: connection.lastResult ?? null };
+  const status = { ...base, connected: true, email: connection.email };
   if (!base.developerToken)
     return NextResponse.json({ ...status, accounts: [], error: "Add GOOGLE_ADS_DEVELOPER_TOKEN on the server to read your Google Ads accounts." });
   try {

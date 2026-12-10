@@ -14,9 +14,6 @@ const adsConnectionSchema = new Schema(
     tokenExpiresAt: { type: Date, default: null },
     scopes: { type: [String], default: () => [] },
     lastError: { type: String, default: null },
-    // The last spend sync (lib/ads/spend.ts): when, what it wrote, which campaigns it could not place, and per-account problems.
-    lastSyncAt: { type: Date, default: null },
-    lastResult: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true }
 );
