@@ -11,6 +11,13 @@ const INACTIVE_AFTER_DAYS = 14;
 
 export type TrackedMember = { _id: unknown; name: string; designation: string };
 
+/** What a report is work on: the theme being built, one of its presets, or its Update project. */
+export function workLabel(r: { themeName: string; kind: "theme" | "preset" | "update" | null; preset: string | null }): string {
+  if (r.kind === "preset") return r.preset ? `${r.themeName} · ${r.preset} preset` : `${r.themeName} · preset`;
+  if (r.kind === "update") return `${r.themeName} Update`;
+  return r.themeName;
+}
+
 export const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 export const todayInIst = () => dayKey(new Date(Date.now() + IST_OFFSET_MS));
 

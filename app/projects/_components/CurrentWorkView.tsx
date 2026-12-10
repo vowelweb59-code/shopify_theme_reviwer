@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/app/_components/ui/Button";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
@@ -11,6 +12,8 @@ import { MissedReports } from "@/app/current-work/_components/MissedReports";
 type Kind = "theme" | "preset" | "update" | null;
 type Item = { work: string; kind: Kind; memo: string; minutes: number };
 type Person = {
+  /** Team member id; null for a poster not matched to a member (no page to open). */
+  id: string | null;
   name: string;
   designation: string | null;
   current: { work: string; kind: Kind; memo: string; postedAt: string | null } | null;
@@ -62,7 +65,17 @@ export function CurrentWorkView() {
       header: "Who",
       render: (p) => (
         <div>
-          <div className="font-medium text-zinc-950 dark:text-zinc-50">{p.name}</div>
+          {p.id ? (
+            <Link
+              href={`/projects/team/${p.id}`}
+              className="font-medium text-zinc-950 hover:text-primary hover:underline dark:text-zinc-50"
+              title="See their daily reports"
+            >
+              {p.name}
+            </Link>
+          ) : (
+            <div className="font-medium text-zinc-950 dark:text-zinc-50">{p.name}</div>
+          )}
           {p.designation && <div className="text-xs text-zinc-500">{p.designation}</div>}
         </div>
       ),

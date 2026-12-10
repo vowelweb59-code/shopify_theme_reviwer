@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db/connect";
 import { ChatReport } from "@/models/chat-report";
-import { listTrackedMembers, dayKey, todayInIst } from "@/lib/chat/teamActivity";
+import { listTrackedMembers, dayKey, todayInIst, workLabel } from "@/lib/chat/teamActivity";
 
 // What each team member is working on now: their latest time report in the Theme Status Group, plus everything they reported the same day.
 const WINDOW_DAYS = 30;
@@ -19,13 +19,6 @@ type Report = {
   memo: string;
   minutes: number;
 };
-
-/** What the report is work on: the theme being built, one of its presets, or its Update project. */
-function workLabel(r: Report): string {
-  if (r.kind === "preset") return r.preset ? `${r.themeName} · ${r.preset} preset` : `${r.themeName} · preset`;
-  if (r.kind === "update") return `${r.themeName} Update`;
-  return r.themeName;
-}
 
 export async function GET() {
   await connectToDatabase();
@@ -50,9 +43,9 @@ export async function GET() {
     bucket.set(key, [...(bucket.get(key) ?? []), r]);
   }
 
-  const person = (name: string, designation: string | null, list: Report[]) => {
+  const person = (id: string | null, name: string, designation: string | null, list: Report[]) => {
     const latest = list[0];
-    if (!latest) return { name, designation, current: null, today: [], lastReportedOn: null, daysAgo: null };
+    if (!latest) return { id, name, designation, current: null, today: [], lastReportedOn: null, daysAgo: null };
     const day = dayKey(latest.date);
     const daysAgo = Math.round((new Date(todayIst).getTime() - new Date(day).getTime()) / DAY_MS);
     // The same work reported more than once that day (several memos on one theme) shows once, with its hours added up.
@@ -63,6 +56,7 @@ export async function GET() {
       merged.set(work, { work, kind: r.kind, memo: cur?.memo || r.memo, minutes: (cur?.minutes ?? 0) + r.minutes });
     }
     return {
+      id,
       name,
       designation,
       current: { work: workLabel(latest), kind: latest.kind, memo: latest.memo, postedAt: latest.postedAt ? latest.postedAt.toISOString() : null },
@@ -74,7 +68,7 @@ export async function GET() {
 
   return NextResponse.json({
     todayIst,
-    people: members.map((m) => person(m.name, m.designation, byMember.get(String(m._id)) ?? [])),
-    unmatched: [...unmatched].map(([sender, list]) => person(sender, null, list)),
+    people: members.map((m) => person(String(m._id), m.name, m.designation, byMember.get(String(m._id)) ?? [])),
+    unmatched: [...unmatched].map(([sender, list]) => person(null, sender, null, list)),
   });
 }
