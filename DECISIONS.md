@@ -191,7 +191,7 @@ Models: `models/service-*.ts` (`_id` = UUID string; project embeds `contract`, `
   Success rate: internal rejections count 50% for a Team Lead.
 - **Cost vs Earning** (`/cost-vs-earning`, `app/cost-vs-earning/*`, rules `lib/themes/costVsEarning.ts` + test; owner 2026-12-07): per theme, cost to make (from `GET /api/costs`, INR)
   against the net share earned in a chosen sales period (from `GET /api/sales/summary`, USD `net`), converted with an editable INR-per-USD rate (default 86, remembered in the browser).
-  Cost basis toggle: all cost to make (default) or only cost worked inside the period. Shows earned minus cost, earned / cost and a status (Paid back, Not yet, No cost recorded, No sales in period).
+  Cost basis toggle: all cost to make (default) or only cost worked inside the period. Shows earned minus cost and earned / cost (the Status column was removed, owner 2026-12-10). "N d unpriced" counts only hand-entered days with no person recorded (`unpricedFixedDays`); record who worked them to price them with `scripts/set-fixed-days-by.ts "<Theme>"` (lists first; then `--phase design|development --by|--split`, `--apply`).
   My choices, change on request: the default rate, "net" (not gross) as earning, all-time cost as the default. Not yet seen on live data.
 - **Sales** (`/sales`): sheet import or one **Google Sheet per theme** read daily (`Theme.salesSheetUrl`, needs the Sheets scope). Presets tab: a table per theme,
   allocation rules in `lib/sales/allocate.ts` (a store that switched to another of our themes counts under this theme's main preset; Dropped, Password protected,

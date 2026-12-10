@@ -36,3 +36,23 @@ export function fixedDayInputs<P extends FixedDayProject>(projects: P[], keyOf: 
   }
   return out;
 }
+
+/**
+ * Days entered by hand that `fixedDayInputs` could NOT price: no recorded person (or split) on the phase, or a project type whose days are
+ * never priced. Counts what is really unpriced, not every hand-entered day (owner, 2026-12-10: Dynamic showed "70 d unpriced" although
+ * most of its days had a person recorded).
+ */
+export function unpricedFixedDays(p: FixedDayProject): number {
+  if (p.type === "theme_update") return 0;
+  const priceable = (p.type ?? "theme_development") === "theme_development";
+  let total = 0;
+  for (const [days, by, split] of [
+    [p.designDays, p.designDaysBy, p.designDaysSplit],
+    [p.developmentDays, p.developmentDaysBy, p.developmentDaysSplit],
+  ] as const) {
+    if (!days || days <= 0) continue;
+    const hasPerson = (split && split.length > 0) || !!by;
+    if (!priceable || !hasPerson) total += days;
+  }
+  return total;
+}

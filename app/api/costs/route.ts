@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db/connect";
 import { computeThemeCosts, HOURS_PER_MONTH, WORKING_DAYS_PER_MONTH, type HoursInput, type Person } from "@/lib/projects/cost";
 import { rejectionCount } from "@/lib/projects/rounds";
-import { fixedDayInputs } from "@/lib/projects/fixedDayInputs";
+import { fixedDayInputs, unpricedFixedDays } from "@/lib/projects/fixedDayInputs";
 import { loadPerLive } from "@/lib/projects/loadPerLive";
 import { ChatReport } from "@/models/chat-report";
 import { Project } from "@/models/project";
@@ -14,8 +14,8 @@ import { TimeEntry } from "@/models/time-entry";
  * What each theme cost to make (lib/projects/cost.ts): every reported hour on the theme priced at its reporter's hourly cost
  * (monthly salary / 221 h), split into build, presets and updates. Hours come from the Chat time reports (status ok, matched member)
  * plus hours entered by hand in Theme Update hours logs (the ones made from Chat reports are the same hours as those reports, so only
- * entries without a chatReportKey are added). The days entered by hand on older projects have no person, so they are listed as
- * `fixedDays` and are not priced.
+ * entries without a chatReportKey are added). The days entered by hand on older projects are priced when a person is recorded
+ * (fixedDayInputs); `fixedDays` counts only the ones with no person, which are not priced.
  */
 export async function GET() {
   await connectToDatabase();
@@ -108,7 +108,7 @@ export async function GET() {
     if (p.type === "theme_update") continue;
     const theme = String(p.themeId);
     rejections.set(theme, (rejections.get(theme) ?? 0) + rejectionCount(p));
-    fixedDays.set(theme, (fixedDays.get(theme) ?? 0) + (p.designDays ?? 0) + (p.developmentDays ?? 0));
+    fixedDays.set(theme, (fixedDays.get(theme) ?? 0) + unpricedFixedDays(p));
   }
 
   const rows = themes

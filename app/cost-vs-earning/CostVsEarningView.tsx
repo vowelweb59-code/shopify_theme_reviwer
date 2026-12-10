@@ -29,13 +29,6 @@ const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateStri
 const RATE_KEY = "cost-vs-earning:inr-per-usd";
 const DEFAULT_RATE = 86;
 
-const STATE: Record<CostVsEarningRow["state"], { label: string; cls: string }> = {
-  paid_back: { label: "Paid back", cls: "bg-status-success-bg text-status-success-text" },
-  not_yet: { label: "Not yet", cls: "bg-status-warning-bg text-status-warning-text" },
-  no_cost: { label: "No cost recorded", cls: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" },
-  no_sales: { label: "No sales in period", cls: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" },
-};
-
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "good" | "bad" }) {
   const color = tone === "good" ? "text-status-success-text" : tone === "bad" ? "text-status-danger-text" : "text-zinc-950 dark:text-zinc-50";
   return (
@@ -160,12 +153,6 @@ export function CostVsEarningView() {
       render: (r) => (r.returnPct === null ? <span className="text-zinc-400">—</span> : <span className="tabular-nums">{r.returnPct}%</span>),
       sortValue: (r) => r.returnPct ?? -1,
       className: "text-right",
-    },
-    {
-      key: "state",
-      header: "Status",
-      render: (r) => <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATE[r.state].cls}`}>{STATE[r.state].label}</span>,
-      sortValue: (r) => STATE[r.state].label,
     },
   ];
 

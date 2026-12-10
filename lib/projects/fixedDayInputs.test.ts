@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeThemeCosts, UNDATED, type Person } from "./cost";
-import { fixedDayInputs } from "./fixedDayInputs";
+import { fixedDayInputs, unpricedFixedDays } from "./fixedDayInputs";
 
 describe("fixedDayInputs", () => {
   const junaid = "a1";
@@ -39,5 +39,18 @@ describe("fixedDayInputs with a split", () => {
       ["a", 51],
       ["b", 34],
     ]);
+  });
+});
+
+describe("unpricedFixedDays", () => {
+  it("counts only the days no person is recorded for", () => {
+    expect(unpricedFixedDays({ _id: "p", designDays: 20, designDaysBy: "a", developmentDays: 50 })).toBe(50);
+    expect(unpricedFixedDays({ _id: "p", designDays: 20, developmentDays: 50, developmentDaysSplit: [{ memberId: "a", share: 1 }] })).toBe(20);
+    expect(unpricedFixedDays({ _id: "p", designDays: 20, designDaysBy: "a", developmentDays: 50, developmentDaysBy: "b" })).toBe(0);
+  });
+
+  it("never prices a preset project's days, and ignores Update projects", () => {
+    expect(unpricedFixedDays({ _id: "p", type: "preset_development", designDays: 3, designDaysBy: "a" })).toBe(3);
+    expect(unpricedFixedDays({ _id: "p", type: "theme_update", designDays: 3 })).toBe(0);
   });
 });
