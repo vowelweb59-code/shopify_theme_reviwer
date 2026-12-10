@@ -9,11 +9,12 @@ import { Theme } from "@/models/theme";
 export async function GET() {
   await connectToDatabase();
   const [settings, maps, themes] = await Promise.all([
-    CostSettings.findOne({ key: "main" }).select("adsLastResult adsLastSyncAt adsLastSource adsSheetUrl").lean<{
+    CostSettings.findOne({ key: "main" }).select("adsLastResult adsLastSyncAt adsLastSource adsSheetUrl adsAccounts").lean<{
       adsLastResult?: { unmapped?: unknown[] } | null;
       adsLastSyncAt?: Date | null;
       adsLastSource?: string | null;
       adsSheetUrl?: string | null;
+      adsAccounts?: unknown[] | null;
     } | null>(),
     AdsCampaignMap.find().sort({ text: 1 }).lean<{ _id: unknown; text: string; themeId: unknown }[]>(),
     Theme.find().select("name").sort({ name: 1 }).lean<{ _id: unknown; name: string }[]>(),
@@ -24,6 +25,7 @@ export async function GET() {
     lastSyncAt: settings?.adsLastSyncAt ?? null,
     lastSource: settings?.adsLastSource ?? null,
     sheetUrl: settings?.adsSheetUrl ?? null,
+    accountInfo: settings?.adsAccounts ?? [],
     maps: maps.map((m) => ({ id: String(m._id), text: m.text, themeId: String(m.themeId) })),
     themes: themes.map((t) => ({ themeId: String(t._id), name: t.name })),
   });

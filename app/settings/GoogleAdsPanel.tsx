@@ -24,7 +24,9 @@ type Status = {
   error?: string;
   accounts?: Account[];
 };
+type AccountInfo = { account: string; currency: string; lifetime: number | null; balance: number | null; note: string; updated: string | null };
 type Campaigns = {
+  accountInfo: AccountInfo[];
   lastResult: SyncResult | null;
   lastSyncAt: string | null;
   lastSource: "api" | "sheet" | null;
@@ -36,6 +38,10 @@ type Campaigns = {
 const when = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "never";
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const money = (n: number | null, currency: string) =>
+  n === null
+    ? "—"
+    : new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency: currency || "USD", maximumFractionDigits: 0 }).format(n);
 const select = "rounded-md border border-border-subtle bg-surface px-2 py-1 text-sm";
 const send = (method: string, url: string, body?: unknown) =>
   fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }).then(async (r) => {
@@ -252,6 +258,37 @@ export function GoogleAdsPanel() {
               </li>
             ))}
           </ul>
+        </Card>
+      )}
+
+      {campaigns.data && campaigns.data.accountInfo.length > 0 && (
+        <Card>
+          <CardHeader
+            title="Lifetime spend and balance"
+            description="From the Accounts tab of the spend sheet, in each account's own currency. A balance exists only for accounts with an approved account budget (monthly invoicing or a prepaid budget); accounts on automatic payments have none."
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-zinc-500">
+                  <th className="py-1.5 pr-4 font-medium">Account</th>
+                  <th className="py-1.5 pr-4 text-right font-medium">Lifetime spend</th>
+                  <th className="py-1.5 pr-4 text-right font-medium">Balance</th>
+                  <th className="py-1.5 font-medium">Note</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {campaigns.data.accountInfo.map((a) => (
+                  <tr key={`${a.account}|${a.currency}`}>
+                    <td className="py-1.5 pr-4">{a.account}</td>
+                    <td className="py-1.5 pr-4 text-right tabular-nums">{money(a.lifetime, a.currency)}</td>
+                    <td className="py-1.5 pr-4 text-right tabular-nums">{money(a.balance, a.currency)}</td>
+                    <td className="py-1.5 text-xs text-zinc-500">{a.note}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountsFromSheetRows } from "./sheetSpend";
+import { accountInfoFromRows, accountsFromSheetRows } from "./sheetSpend";
 
 describe("accountsFromSheetRows", () => {
   const rows = [
@@ -24,5 +24,24 @@ describe("accountsFromSheetRows", () => {
 
   it("refuses a sheet without the header", () => {
     expect(() => accountsFromSheetRows([["a", "b"]])).toThrow(/header/);
+  });
+});
+
+describe("accountInfoFromRows", () => {
+  it("reads lifetime spend and balance, with no balance for an automatic-payments account", () => {
+    const r = accountInfoFromRows([
+      ["Account", "Currency", "Lifetime spend", "Balance", "Balance note", "Updated"],
+      ["Main", "USD", 12345.6, 250.5, "Spending limit minus served", "2026-12-10"],
+      ["India", "INR", 98000, "", "Automatic payments: no balance", "2026-12-10"],
+      ["", "", "", "", "", ""],
+    ]);
+    expect(r).toEqual([
+      { account: "Main", currency: "USD", lifetime: 12345.6, balance: 250.5, note: "Spending limit minus served", updated: "2026-12-10" },
+      { account: "India", currency: "INR", lifetime: 98000, balance: null, note: "Automatic payments: no balance", updated: "2026-12-10" },
+    ]);
+  });
+
+  it("returns nothing for a tab without the header", () => {
+    expect(accountInfoFromRows([["x"]])).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ import { AdSpend, CostSettings } from "@/models/cost-settings";
 import { FxRate } from "@/models/fx-rate";
 import { Theme } from "@/models/theme";
 import { adsAccessToken, hasDeveloperToken, loadAdsConnection, listAdsAccounts, type AdsAccount } from "@/lib/ads/googleAds";
-import { accountsFromSheetRows } from "@/lib/ads/sheetSpend";
+import { accountInfoFromRows, accountsFromSheetRows } from "@/lib/ads/sheetSpend";
 import { serviceChatGet, serviceChatToken } from "@/lib/service/chat/google";
 import { serviceRefreshToken } from "@/lib/service/chat/sync";
 import { spreadsheetIdFromUrl } from "@/lib/sales/sheetUrl";
@@ -230,5 +230,11 @@ export async function syncAdsSpendFromSheet(): Promise<AdsSyncResult> {
   const { accounts, sinceMonth, skipped } = accountsFromSheetRows(values.values ?? []);
   if (!sinceMonth) throw new Error("The sheet has a header but no spend rows yet. Run the script in Google Ads first.");
   const problems = skipped > 0 ? [`${skipped} row(s) in the sheet could not be read and were skipped.`] : [];
+  // The optional "Accounts" tab: lifetime spend and balance per account. A sheet from an older script has none; that is not a problem.
+  if (titles.includes("Accounts")) {
+    const info = await serviceChatGet<{ values?: unknown[][] }>(token, `${base}/${id}/values/Accounts?majorDimension=ROWS`);
+    const list = accountInfoFromRows(info.values ?? []);
+    await CostSettings.updateOne({ key: "main" }, { $set: { adsAccounts: list } }, { upsert: true });
+  }
   return storeSpend(accounts, sinceMonth, problems, "sheet");
 }

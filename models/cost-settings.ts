@@ -17,6 +17,8 @@ const costSettingsSchema = new Schema(
     adsLastSyncAt: { type: Date, default: null },
     adsLastSource: { type: String, enum: ["api", "sheet", null], default: null },
     adsLastResult: { type: Schema.Types.Mixed, default: null },
+    /** Per account, from the spend sheet's "Accounts" tab: lifetime spend and balance in the account's own currency (lib/ads/sheetSpend.ts). */
+    adsAccounts: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true, collection: "cost_settings" }
 );
