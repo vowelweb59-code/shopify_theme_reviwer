@@ -1,7 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { AVAILABLE_FEATURES } from "@/lib/audit/availableFeatures";
+import { AVAILABLE_FEATURES, featureMismatch } from "@/lib/audit/availableFeatures";
 import { featureCells, hasFeature, type FeatureCell } from "@/lib/themes/featureSuggestions";
 
 type EnhancementDetection = { pointId: string; detected: boolean };
@@ -111,12 +111,14 @@ export function FeatureMatrixTable({ rows }: { rows: FeatureMatrixRow[] }) {
                     const status = cell?.status;
                     const verified = cell?.sources.live === true;
                     const why = cell ? sourcesText(cell) : "";
+                    // Code has it, the Theme Store listing (once read) does not name it: flagged like the listing-only conflict.
+                    const codeOnly = !!cell && r.theme.themeStoreFeatures !== undefined && featureMismatch(cell.sources, true) === "code_only";
                     return (
                       <td
                         key={f.id}
                         className={`border-b border-border-subtle px-1 py-2.5 text-center group-hover:bg-primary-tint/60 ${i === 0 ? "border-l" : ""}`}
                       >
-                        {status === "detected" && verified && (
+                        {status === "detected" && !codeOnly && verified && (
                           <span
                             className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 shadow-sm ring-1 ring-emerald-600/40"
                             title={`${r.theme.name}: ${f.label} is available and seen on the live store. ${why}`}
@@ -124,7 +126,7 @@ export function FeatureMatrixTable({ rows }: { rows: FeatureMatrixRow[] }) {
                             <Check className="h-3.5 w-3.5 stroke-[3] text-white" aria-label="Available, seen on the live store" />
                           </span>
                         )}
-                        {status === "detected" && !verified && (
+                        {status === "detected" && !codeOnly && !verified && (
                           <span
                             className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 ring-1 ring-emerald-500/30"
                             title={`${r.theme.name}: ${f.label} is available, not seen on the live store. ${why}`}
@@ -135,15 +137,15 @@ export function FeatureMatrixTable({ rows }: { rows: FeatureMatrixRow[] }) {
                             />
                           </span>
                         )}
-                        {status === "conflict" && (
+                        {(status === "conflict" || codeOnly) && (
                           <span
                             className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-amber-500/20 ring-1 ring-amber-500/40"
-                            title={`${r.theme.name}: ${f.label} is listed on the Theme Store, but not detected in the theme's code. Worth a second look. ${why}`}
+                            title={`${r.theme.name}: ${f.label} ${codeOnly ? "is in the theme's code, but not named on the Theme Store listing" : "is listed on the Theme Store, but not detected in the theme's code"}. Worth a second look. ${why}`}
                           >
                             <Check className="h-3.5 w-3.5 stroke-[3] text-amber-600 dark:text-amber-400" aria-label="Conflicting signal" />
                           </span>
                         )}
-                        {status !== "detected" && status !== "conflict" && (
+                        {status !== "detected" && status !== "conflict" && !codeOnly && (
                           <span
                             className="mx-auto block h-1 w-1 rounded-full bg-zinc-300 dark:bg-zinc-600"
                             title={`${r.theme.name}: ${f.label} not found. ${why}`}

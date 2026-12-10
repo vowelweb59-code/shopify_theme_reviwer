@@ -11,6 +11,7 @@ import { APPLICATION_VERSION, PARSER_VERSION, REQUIREMENTS_VERSION, RULE_ENGINE_
 import { Stopwatch } from "@/lib/audit/timing";
 import { parseThemeZip, ThemeZipError, InvalidThemeError, type ParsedFile } from "@/lib/theme-parser";
 import { runAuditRules } from "@/lib/audit";
+import { FEATURE_ONLY_POINT_IDS } from "@/lib/audit/enhancementDetectors";
 import { detectEnhancementPoints, type EnhancementDetectionResult } from "@/lib/audit/detectEnhancements";
 import { computeAuditDiagnostics } from "@/lib/audit/diagnostics";
 import { summarizeFindings, type ExecutedFinding } from "@/lib/audit/runRules";
@@ -63,8 +64,7 @@ async function captureRuleVersionSnapshot(): Promise<Record<string, number>> {
 async function detectEnhancementsForRun(files: ParsedFile[]): Promise<EnhancementDetectionResult[]> {
   try {
     const pointIds = await EnhancementPoint.find().distinct("pointId");
-    if (pointIds.length === 0) return [];
-    return detectEnhancementPoints(files, pointIds);
+    return detectEnhancementPoints(files, [...pointIds, ...FEATURE_ONLY_POINT_IDS]);
   } catch {
     return [];
   }

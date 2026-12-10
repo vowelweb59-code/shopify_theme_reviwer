@@ -365,4 +365,22 @@ export const ENHANCEMENT_DETECTORS: EnhancementDetector[] = [
     pointId: "NATIVE-PERF-001",
     patterns: [/image_url/i],
   },
+
+  // --- Feature-only checks ---------------------------------------------------
+  // For catalog features (lib/audit/availableFeatures.ts) that are theme features, not Shopify platform capabilities or release-note
+  // trends, so they have no EnhancementPoint to seed. The "FEATURE-" prefix makes them run on every audit whatever is seeded
+  // (FEATURE_ONLY_POINT_IDS), and their result is compared with the Theme Store listing (featureMismatch).
+  {
+    pointId: "FEATURE-GIFT-WRAP",
+    patterns: [/gift[-_ ]?wrap/i],
+    pathPatterns: [/gift[-_ ]?wrap/i],
+  },
+  {
+    pointId: "FEATURE-LOOKBOOK",
+    patterns: [/look[-_ ]?book/i, /shop[-_ ]the[-_ ]look/i],
+    pathPatterns: [/look[-_ ]?book/i, /shop[-_ ]the[-_ ]look/i],
+  },
 ];
+
+/** Detectors that need no seeded EnhancementPoint: they run on every audit. */
+export const FEATURE_ONLY_POINT_IDS = ENHANCEMENT_DETECTORS.filter((d) => d.pointId.startsWith("FEATURE-")).map((d) => d.pointId);

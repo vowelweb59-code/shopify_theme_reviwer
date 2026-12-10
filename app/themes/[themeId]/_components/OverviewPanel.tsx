@@ -13,7 +13,7 @@ import type { ScoreCard } from "@/lib/themes/computeScoreboard";
 import type { PageSpeedMetric } from "@/lib/audit/pageSpeed";
 import type { CategoryChecks } from "@/lib/themes/deriveChecksForAuditRun";
 import { AUDIT_STAGES, percentForStage, type AuditStageKey } from "@/lib/audit/progress";
-import { AVAILABLE_FEATURES, featureStatus } from "@/lib/audit/availableFeatures";
+import { AVAILABLE_FEATURES, featureMismatch, featureSources, featureStatus } from "@/lib/audit/availableFeatures";
 
 const POLL_INTERVAL_MS = 1500;
 
@@ -1041,6 +1041,10 @@ export function OverviewPanel({
         const liveIds = liveFeatures ? new Set(liveFeatures) : undefined;
         const missing = AVAILABLE_FEATURES.filter((f) => featureStatus(f, detections, themeStoreLabels, liveIds) === "not_detected");
         const conflicts = AVAILABLE_FEATURES.filter((f) => featureStatus(f, detections, themeStoreLabels, liveIds) === "conflict");
+        // The other direction: the code has the feature but the listing never names it (listing only counts when it has been read).
+        const codeOnly = AVAILABLE_FEATURES.filter(
+          (f) => featureMismatch(featureSources(f, detections, themeStoreLabels, liveIds), themeStoreLabels !== undefined) === "code_only"
+        );
         const uncheckedCount = AVAILABLE_FEATURES.filter((f) => featureStatus(f, detections, themeStoreLabels, liveIds) === "not_checked").length;
 
         return (
@@ -1082,6 +1086,23 @@ export function OverviewPanel({
                         f.note ??
                         `The Shopify Theme Store listing names this feature, but our code check didn't find it in this theme's files — could be an app-provided feature (e.g. Markets, Translate & Adapt), a stale listing, or a real gap. Worth confirming by hand.`
                       }
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
+            {codeOnly.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium text-status-warning-text">
+                  Found in the theme&apos;s code, but not named on the Theme Store listing ({codeOnly.length})
+                </p>
+                <ul className="flex flex-col gap-2">
+                  {codeOnly.map((f) => (
+                    <IssueRow
+                      key={f.id}
+                      title={f.label}
+                      tone="conflict"
+                      body="Our code check found this feature in the theme's files, but the Shopify Theme Store listing does not name it. Either add it to the listing, or check that the match is real and not just a leftover name in the code."
                     />
                   ))}
                 </ul>

@@ -179,7 +179,8 @@ Models: `models/service-*.ts` (`_id` = UUID string; project embeds `contract`, `
   demo-store passwords are stored AES-encrypted and used per audit (PageSpeed cannot log in). Audit includes live checks (demo realism, feature availability,
   Core Web Vitals per preset needing `PAGESPEED_API_KEY`). New theme: `npm run theme:add -- "<Name>" --apply`. Theme Update projects are created automatically after an audit.
 - **Feature Availability** (`lib/audit/availableFeatures.ts`, `liveFeatures.ts`, `lib/themes/featureSuggestions.ts`, UI `app/themes/_components/FeatureSuggestions.tsx`): a feature's status
-  comes from code detectors, the live demo store (not seen live never lowers a status) and the Theme Store listing. The "Suggested feature updates" card derives from those
+  comes from code detectors, the live demo store (not seen live never lowers a status) and the Theme Store listing. **Code and listing are compared both ways (owner 2026-12-10)**: `featureMismatch` flags "listing names it, code does not" (the old conflict) and "code has it, listing does not name it", amber in the matrix and as two lists in a theme's Features card. Gift wrapping and Lookbooks now have code detectors (`FEATURE-GIFT-WRAP`, `FEATURE-LOOKBOOK` in `enhancementDetectors.ts`): feature-only checks that run on every audit with no seeded point (`FEATURE_ONLY_POINT_IDS`); a stored audit has no result for them until it is re-run.
+  The "Suggested feature updates" card derives from those
   statuses, so it is only as right as the last audit: re-audit every theme (Themes > Pull from Git and audit all) and check the Theme Store listing step after changing it.
 - **Product Team** (`/projects`): projects (Theme Design & Development, Preset Design & Development, Theme Update) built from Chat reports (`lib/chat/*`, `resolve.ts`
   holds the aliases and theme merges). Statuses follow who reports (designers = Under Designing, developers = Under Development) and where the theme is seen
@@ -227,7 +228,7 @@ graphify (and its git hooks), `scripts/archive/` one-offs, the Duplicate project
 (Combined listing 2/11 missing: Gravity, Adorn; Gift wrapping: Renovate; Lookbooks: Gravity). **Checked against the live public Theme Store listings of all 11 themes (2026-12-07)**: those exact gaps
 match the listings (Combined listing is not listed for Adorn and Gravity, Gift wrapping not for Renovate, Lookbooks not for Gravity), so the card agrees with the Theme Store; the three features have no
 code detector, so only the listing and the live demo store decide them. One real bug found and fixed: the catalog label "Quantity pricing (Shopify Plus)" never matched the listing's "Quantity pricing"
-(`listingHasFeature`, `lib/audit/availableFeatures.ts`). Still to do: the owner says which of the three is wrong in reality (does Gravity have lookbooks in its code, Renovate gift wrapping?), and
+(`listingHasFeature`, `lib/audit/availableFeatures.ts`). Built 2026-12-10 (C641): detectors for Gift wrapping / Lookbooks and the two-way flag; Combined listing already had its detector. Still to do: re-run Themes > Pull from Git and audit all (stored audits have no result for the two new checks), then read the flags. Was: the owner says which of the three is wrong in reality (does Gravity have lookbooks in its code, Renovate gift wrapping?), and
 re-runs Themes > Pull from Git and audit all so stored code / live results are fresh.
 
 (c) Rupali's report of Thu 3 Dec ("Timer Report: 03/12/2026", Ledty LavishCo 1:20 ON, Janell Saverin 1:00 ON, Alex Lev 4:00 OFF, HeadsetGallery x Shopify 1:00 OFF) was reported as "not fetched in last

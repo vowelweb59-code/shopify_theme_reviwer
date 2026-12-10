@@ -29,7 +29,7 @@ export const AVAILABLE_FEATURES: AvailableFeature[] = [
   // --- Cart & merchandising ---
   { id: "pre-order", label: "Pre-order", category: "Cart & merchandising", pointIds: [] },
   { id: "cart-notes", label: "Cart notes", category: "Cart & merchandising", pointIds: [] },
-  { id: "gift-wrapping", label: "Gift wrapping", category: "Cart & merchandising", pointIds: [] },
+  { id: "gift-wrapping", label: "Gift wrapping", category: "Cart & merchandising", pointIds: ["FEATURE-GIFT-WRAP"] },
   { id: "in-store-pickups", label: "In-store pickups", category: "Cart & merchandising", pointIds: ["TREND-DISCOVERY-007"] },
   { id: "quick-buy", label: "Quick buy", category: "Cart & merchandising", pointIds: ["TREND-DISCOVERY-008"] },
   { id: "sign-in-with-shop", label: "Sign in with Shop", category: "Cart & merchandising", pointIds: [] },
@@ -117,7 +117,7 @@ export const AVAILABLE_FEATURES: AvailableFeature[] = [
   { id: "image-rollover", label: "Image rollover", category: "Media", pointIds: [] },
   { id: "image-zoom", label: "Image zoom", category: "Media", pointIds: [] },
   { id: "before-after-image-slider", label: "Before/after image slider", category: "Media", pointIds: ["TREND-MEDIA-003"] },
-  { id: "lookbooks", label: "Lookbooks", category: "Media", pointIds: [] },
+  { id: "lookbooks", label: "Lookbooks", category: "Media", pointIds: ["FEATURE-LOOKBOOK"] },
   { id: "slideshow", label: "Slideshow", category: "Media", pointIds: [] },
 
   // --- Product page ---
@@ -234,4 +234,18 @@ export function listingHasFeature(feature: AvailableFeature, themeStoreLabels?: 
   if (!themeStoreLabels) return false;
   const label = feature.label.toLowerCase();
   return themeStoreLabels.has(label) || themeStoreLabels.has(label.replace(/\s*\([^)]*\)\s*$/, ""));
+}
+
+/**
+ * Where the theme's code and its Theme Store listing disagree about a feature (owner, 2026-12-10: flag both ways in the reports):
+ * "listing_only" = the listing names it, our code check did not find it; "code_only" = the code has it, the listing does not name it.
+ * null = they agree, or one of them has no answer (no detector ran, or the listing was never read).
+ */
+export type FeatureMismatch = "listing_only" | "code_only" | null;
+
+export function featureMismatch(sources: FeatureSources, listingRead: boolean): FeatureMismatch {
+  if (!listingRead || sources.code === null) return null;
+  if (sources.code && !sources.store) return "code_only";
+  if (!sources.code && sources.store) return "listing_only";
+  return null;
 }

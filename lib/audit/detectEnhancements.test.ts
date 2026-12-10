@@ -3,9 +3,29 @@ import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { buildTestTheme } from "@/lib/test-helpers/buildTestTheme";
 import { detectEnhancementPoints } from "./detectEnhancements";
-import { ENHANCEMENT_DETECTORS } from "./enhancementDetectors";
+import { ENHANCEMENT_DETECTORS, FEATURE_ONLY_POINT_IDS } from "./enhancementDetectors";
 
 describe("detectEnhancementPoints", () => {
+  it("finds gift wrapping and lookbooks through the feature-only checks, and nothing in a plain theme", () => {
+    const theme = buildTestTheme({
+      "snippets/gift-wrap.liquid": '<input name="properties[Gift wrap]">',
+      "sections/lookbook.liquid": '<div class="shop-the-look"></div>',
+    });
+    const plain = buildTestTheme({ "sections/hero.liquid": "<h1>{{ section.settings.heading }}</h1>" });
+    try {
+      expect(FEATURE_ONLY_POINT_IDS).toEqual(["FEATURE-GIFT-WRAP", "FEATURE-LOOKBOOK"]);
+      const found = detectEnhancementPoints(theme.parsed.files, FEATURE_ONLY_POINT_IDS);
+      expect(found.map((r) => [r.pointId, r.detected])).toEqual([
+        ["FEATURE-GIFT-WRAP", true],
+        ["FEATURE-LOOKBOOK", true],
+      ]);
+      expect(detectEnhancementPoints(plain.parsed.files, FEATURE_ONLY_POINT_IDS).every((r) => !r.detected)).toBe(true);
+    } finally {
+      theme.cleanup();
+      plain.cleanup();
+    }
+  });
+
   it("detects a content-pattern match and reports the matching file + line", () => {
     const theme = buildTestTheme({
       "sections/cart-drawer.liquid": "line one\n<cart-drawer>\n  {{ cart.item_count }}\n</cart-drawer>\n",
@@ -149,7 +169,7 @@ describe("detectEnhancementPoints", () => {
     // release-note adoption measured (scripts/seed-native-capabilities.ts),
     // which means its pointId legitimately appears in both data files.
     const seedIds = [...new Set([...trendIds, ...nativeIds])];
-    const detectorIds = ENHANCEMENT_DETECTORS.map((d) => d.pointId);
+    const detectorIds = ENHANCEMENT_DETECTORS.map((d) => d.pointId).filter((id) => !id.startsWith("FEATURE-")); // feature-only checks have no seeded point
     expect(new Set(detectorIds).size).toBe(detectorIds.length); // no duplicates
     expect(detectorIds.sort()).toEqual(seedIds.slice().sort());
   });

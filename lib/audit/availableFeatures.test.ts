@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { featureStatus, type AvailableFeature } from "./availableFeatures";
+import { featureMismatch, featureStatus, type AvailableFeature } from "./availableFeatures";
 
 function feature(overrides: Partial<AvailableFeature> = {}): AvailableFeature {
   return { id: "test-feature", label: "Test Feature", category: "Test", pointIds: [], ...overrides };
@@ -51,5 +51,19 @@ describe("featureStatus", () => {
   it("falls back to Theme Store data when pointIds are mapped but none of them ran yet", () => {
     const f = feature({ pointIds: ["POINT-NEVER-RAN"], label: "Test Feature" });
     expect(featureStatus(f, new Map(), new Set(["test feature"]))).toBe("detected");
+  });
+});
+
+describe("featureMismatch", () => {
+  it("flags code found but not on the listing, and listing without code", () => {
+    expect(featureMismatch({ code: true, live: null, store: false }, true)).toBe("code_only");
+    expect(featureMismatch({ code: false, live: null, store: true }, true)).toBe("listing_only");
+  });
+
+  it("is null when they agree, when no detector ran, or when the listing was never read", () => {
+    expect(featureMismatch({ code: true, live: null, store: true }, true)).toBeNull();
+    expect(featureMismatch({ code: false, live: null, store: false }, true)).toBeNull();
+    expect(featureMismatch({ code: null, live: null, store: true }, true)).toBeNull();
+    expect(featureMismatch({ code: true, live: null, store: false }, false)).toBeNull();
   });
 });
