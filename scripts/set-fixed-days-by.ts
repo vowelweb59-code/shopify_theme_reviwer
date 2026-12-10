@@ -36,7 +36,7 @@ async function main() {
     return hit[0];
   };
 
-  const projects = await Project.find({ themeId: themes[0]._id, type: "theme_development" }).lean<
+  const projects = await Project.find({ themeId: themes[0]._id, $or: [{ type: "theme_development" }, { type: null }, { type: { $exists: false } }] }).lean<
     Array<{
       _id: unknown;
       designDays?: number | null;
