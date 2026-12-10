@@ -42,7 +42,7 @@ export function CostExtrasPanel({ data, onChanged }: { data: ExtrasData; onChang
         <Card className="border-0 p-0">
           <CardHeader
             title="Google Ads spend"
-            description="Google Ads reports are imported with scripts/import-google-ads.ts (shown below as Google Ads). Type a theme's monthly spend in USD here only for a month with no report; a typed and an imported amount for the same month would count twice."
+            description="Google Ads spend is read automatically from Settings > Google Ads (shown below as Google Ads), or imported from a report file with scripts/import-google-ads.ts. Type a theme's monthly spend here only for a month with no data; a typed and a Google Ads amount for the same month would count twice."
           />
           <div className="flex flex-wrap items-end gap-3 text-sm">
             <select className={input} value={spendTheme} onChange={(e) => setSpendTheme(e.target.value)} aria-label="Theme">

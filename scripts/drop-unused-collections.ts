@@ -13,7 +13,6 @@ const COLLECTIONS = [
   "shopifyapps",
   "shopifyappcategories",
   "shopifyappfeatures",
-  "adsconnections",
   "service_audit_log",
   "admin_audit_log",
   // The Attendance feature removed on 2026-12-03 (owner): the stored leave announcements and the sync marks.

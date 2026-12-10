@@ -27,6 +27,7 @@ export async function register() {
       ["service-chat-sync", async () => (await import("./lib/service/chat/scheduler")).startServiceChatScheduler()],
       ["sales-sheets", async () => (await import("./lib/sales/scheduler")).startSalesSheetScheduler()],
       ["ga4-sync", async () => (await import("./lib/analytics/sync/scheduler")).startGa4SyncScheduler()],
+      ["ads-sync", async () => (await import("./lib/ads/scheduler")).startAdsScheduler()],
     ];
     for (const [name, start] of starters) {
       try {
