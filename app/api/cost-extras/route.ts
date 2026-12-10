@@ -3,6 +3,8 @@ import { invalidIdResponse, isValidObjectId } from "@/lib/api/validation";
 import { connectToDatabase } from "@/lib/db/connect";
 import { costExtras } from "@/lib/themes/costExtras";
 import { AdSpend, CostSettings } from "@/models/cost-settings";
+import { FxRate } from "@/models/fx-rate";
+import { makeRateFor } from "@/lib/themes/fxRates";
 import { Project } from "@/models/project";
 import { SaleRecord } from "@/models/sale-record";
 import { Theme } from "@/models/theme";
@@ -14,7 +16,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >=
  * The non-hour costs of Cost vs Earning for a sales period: Google Ads spend and the service team's cost (the ads manager's pay split over
  * their themes, plus the owner's commission; owner 2026-12-07). The pay amounts live in the database, are set with scripts/set-cost-pay.ts and
  * are worked out here: the browser only gets each theme's total, never the amounts or the commission.
- * GET ?from=YYYY-MM&to=YYYY-MM&rate=<INR per USD>
+ * GET ?from=YYYY-MM&to=YYYY-MM&rate=<fallback INR per USD, for a month with no stored rate>
  */
 export async function GET(request: Request) {
   const q = new URL(request.url).searchParams;
@@ -22,7 +24,7 @@ export async function GET(request: Request) {
   const to = MONTH_RE.test(q.get("to") ?? "") ? q.get("to") : null;
   const rate = Number(q.get("rate")) > 0 ? Number(q.get("rate")) : 86;
   await connectToDatabase();
-  const [settings, adSpend, themes, vowelWeb, firstSales, saleCounts] = await Promise.all([
+  const [settings, adSpend, themes, vowelWeb, firstSales, saleCounts, fx] = await Promise.all([
     CostSettings.findOne({ key: "main" }).lean<{
       adsManagerMonthlyInr?: number | null;
       commissionPerSaleInr?: number | null;
@@ -36,7 +38,10 @@ export async function GET(request: Request) {
       { $match: { chargeType: { $in: ["sale", "refund"] } } },
       { $group: { _id: { t: "$themeId", m: "$month", c: "$chargeType" }, n: { $sum: 1 } } },
     ]),
+    FxRate.find().select("month inrPerUsd").lean<{ month: string; inrPerUsd: number }[]>(),
   ]);
+  // The INR pay settings are converted at each month's rate (the 7th, lib/themes/fxRates.ts); `rate` is the fallback for a month with none.
+  const rateFor = makeRateFor(fx, rate);
 
   const firstById = new Map(firstSales.map((f) => [String(f._id), f.first]));
   const voltix = themes.find((t) => t.name.trim().toLowerCase() === "voltix");
@@ -55,8 +60,8 @@ export async function GET(request: Request) {
     sales: [...byKey.values()],
     adSpend: adSpend.map((a) => ({ themeId: String(a.themeId), month: a.month, usd: a.amountUsd })),
     adsManagerThemeIds: adsThemes,
-    adsManagerMonthlyUsd: (settings?.adsManagerMonthlyInr ?? 0) / rate,
-    commissionPerSaleUsd: (settings?.commissionPerSaleInr ?? 0) / rate,
+    adsManagerMonthlyUsd: (month) => (settings?.adsManagerMonthlyInr ?? 0) / rateFor(month),
+    commissionPerSaleUsd: (month) => (settings?.commissionPerSaleInr ?? 0) / rateFor(month),
     from,
     to,
   });

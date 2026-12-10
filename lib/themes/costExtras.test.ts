@@ -49,3 +49,23 @@ describe("costExtras", () => {
     expect(costExtras({ ...base, adsManagerThemeIds: new Set(["a"]), adsManagerMonthlyUsd: 60, from: "2026-02", to: "2026-02" }).get("b")).toBeUndefined();
   });
 });
+
+describe("costExtras with a rate for each month", () => {
+  it("converts the ads manager's pay and the commission at each month's rate", () => {
+    const rate = (m: string) => (m === "2026-02" ? 2 : 1);
+    const x = costExtras({
+      ...base,
+      adsManagerThemeIds: new Set(["a"]),
+      adsManagerMonthlyUsd: (m) => 100 / rate(m),
+      commissionPerSaleUsd: (m) => 10 / rate(m),
+      from: "2026-02",
+      to: "2026-03",
+    });
+    const a = x.get("a")!;
+    // Pay of 100: Feb at rate 2 = 50, Mar at rate 1 = 100 (the months the theme sold in, in the period).
+    expect(a.adsManagerUsd).toBe(150);
+    // Commission of 10 a sale, not in the first month (Jan): Feb 4 sales at 10/2 = 20, Mar -1 refund at 10/1 = -10.
+    expect(a.commissionUsd).toBe(10);
+    expect(a.commissionSales).toBe(3);
+  });
+});

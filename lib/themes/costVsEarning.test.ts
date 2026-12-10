@@ -70,3 +70,14 @@ describe("costVsEarning with the service team cost", () => {
     expect(rows.find((r) => r.name === "Adorn")).toMatchObject({ costUsd: 1000, adsUsd: 100, serviceTeamUsd: 50, totalUsd: 1150, resultUsd: -550 });
   });
 });
+
+describe("costVsEarning with a rate for each month", () => {
+  it("converts each month's cost at that month's rate and the undated days at the fallback", () => {
+    const rateFor = (m: string) => (m === "2026-01" ? 100 : m === "2026-03" ? 50 : 86);
+    const row = costVsEarning(costs, earnings, { from: null, to: null, inrPerUsd: 86, rateFor, basis: "all" }).find((r) => r.name === "Adorn")!;
+    // 43000 / 100 + 43000 / 50 = 430 + 860
+    expect(row.costUsd).toBe(1290);
+    expect(row.linesUsd).toEqual({ build: 430, presets: 430, updates: 430 });
+    expect(row.costInr).toBe(86000);
+  });
+});

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Card, CardHeader } from "@/app/_components/ui/Card";
 import { Tabs } from "@/app/_components/ui/Tabs";
 import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
+import { makeRateFor } from "@/lib/themes/fxRates";
 import { useApi } from "@/app/analytics/_components/useApi";
 import { CostExtrasPanel, type ExtrasData } from "./CostExtrasPanel";
 import { costVsEarning, totalRow, type CostBasis, type CostVsEarningRow } from "@/lib/themes/costVsEarning";
@@ -47,6 +48,9 @@ export function CostVsEarningView() {
   const [rate, setRate] = useState(DEFAULT_RATE);
   const extras = useApi<ExtrasData>(`/api/cost-extras?from=${from}&to=${to}&rate=${rate}`);
   const [basis, setBasis] = useState<CostBasis>("all");
+  // Each month's costs are converted at the USD to INR rate on the 7th of that month (salary day); the box below is only the fallback.
+  const fx = useApi<{ rates: { month: string; inrPerUsd: number }[] }>("/api/fx-rates");
+  const rateFor = useMemo(() => makeRateFor(fx.data?.rates ?? [], rate), [fx.data, rate]);
 
   useEffect(() => {
     const saved = Number(window.localStorage.getItem(RATE_KEY));
@@ -72,10 +76,10 @@ export function CostVsEarningView() {
               monthLines: t.monthLines,
             })),
             sales.data.themeMonths,
-            { from: from || null, to: to || null, inrPerUsd: rate, basis, extras: extrasMap }
+            { from: from || null, to: to || null, inrPerUsd: rate, rateFor, basis, extras: extrasMap }
           )
         : [],
-    [costs.data, sales.data, from, to, rate, basis, extrasMap]
+    [costs.data, sales.data, from, to, rate, rateFor, basis, extrasMap]
   );
   const total = useMemo(() => totalRow(rows), [rows]);
 
@@ -118,7 +122,9 @@ export function CostVsEarningView() {
       render: (r) => (
         <span className="tabular-nums">
           <span className="font-semibold">{usd.format(r.totalUsd)}</span>
-          <span className="block text-xs text-zinc-500">{inr.format(Math.round(r.totalUsd * rate))}</span>
+          <span className="block text-xs text-zinc-500" title="The part of the cost that is salary, in rupees">
+            {inr.format(r.costInr)}
+          </span>
           {(r.unpricedHours > 0 || r.fixedDays > 0) && (
             <span className="block text-xs text-status-warning-text" title="Work with no salary entered, or days entered by hand with no person, is not priced">
               {[r.unpricedHours > 0 ? `${r.unpricedHours} h not priced` : "", r.fixedDays > 0 ? `${r.fixedDays} d unpriced` : ""].filter(Boolean).join(" · ")}
@@ -188,7 +194,9 @@ export function CostVsEarningView() {
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-zinc-500">INR per USD (costs are in rupees)</span>
+            <span className="text-xs text-zinc-500" title="Used only for a month with no stored rate, and for old days entered by hand with no date">
+              Fallback INR per USD
+            </span>
             <input
               type="number"
               min={1}
@@ -236,9 +244,10 @@ export function CostVsEarningView() {
             <p className="mt-3 text-xs text-zinc-500">
               Cost = everything the theme took: theme build, preset work and update work (all cost to make, or only what was worked in the period), plus the
               sales period&apos;s Google Ads spend, the ads manager&apos;s share and the commission (always for the period). Hours are each at the
-              reporter&apos;s hourly cost (salary / 221 h) plus any per-live commission, in INR, converted at {rate} INR per USD. Earned = the net share column
-              of the sales sheets (sales minus refunds, after the store&apos;s fee). Work with no salary entered, and old days entered by hand with no person,
-              are not priced (shown in orange), so a theme built before reports began shows a low cost.
+              reporter&apos;s hourly cost (salary / 221 h) plus any per-live commission, in INR. Each month is converted at that month&apos;s USD to INR rate on
+              the 7th (salary day){fx.data ? ` (${fx.data.rates.length} months stored)` : ""}; a month with no stored rate uses the fallback {rate}. Earned =
+              the net share column of the sales sheets (sales minus refunds, after the store&apos;s fee). Work with no salary entered, and old days entered by
+              hand with no person, are not priced (shown in orange), so a theme built before reports began shows a low cost.
             </p>
           </Card>
         </>

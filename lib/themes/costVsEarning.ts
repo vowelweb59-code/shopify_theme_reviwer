@@ -51,9 +51,21 @@ const inRange = (month: string, from: string | null, to: string | null) => (!fro
 export function costVsEarning(
   costs: CostInput[],
   earnings: EarnInput[],
-  opts: { from: string | null; to: string | null; inrPerUsd: number; basis: CostBasis; extras?: Map<string, ExtrasLite> }
+  opts: {
+    from: string | null;
+    to: string | null;
+    /** The fallback rate: used for a month with no stored rate and for the hand-entered "undated" days. */
+    inrPerUsd: number;
+    /** The USD to INR rate of one month (the 7th of that month, lib/themes/fxRates.ts); without it every month uses `inrPerUsd`. */
+    rateFor?: (month: string) => number;
+    basis: CostBasis;
+    extras?: Map<string, ExtrasLite>;
+  }
 ): CostVsEarningRow[] {
-  const rate = opts.inrPerUsd > 0 ? opts.inrPerUsd : 1;
+  const fallback = opts.inrPerUsd > 0 ? opts.inrPerUsd : 1;
+  const rateFor = opts.rateFor ?? (() => fallback);
+  /** Each month's INR converted at that month's rate. */
+  const usdOf = (months: { month: string; cost: number }[]) => months.reduce((n, m) => n + m.cost / rateFor(m.month), 0);
   const earned = new Map<string, { name: string; net: number }>();
   for (const e of earnings) {
     if (!inRange(e.month, opts.from, opts.to)) continue;
@@ -67,20 +79,19 @@ export function costVsEarning(
   const rows: CostVsEarningRow[] = [];
   for (const id of ids) {
     const c = costById.get(id);
-    const costInr = !c ? 0 : opts.basis === "all" ? c.total : c.byMonth.filter((m) => inRange(m.month, opts.from, opts.to)).reduce((n, m) => n + m.cost, 0);
+    const months = !c ? [] : opts.basis === "all" ? c.byMonth : c.byMonth.filter((m) => inRange(m.month, opts.from, opts.to));
+    const costInr = !c ? 0 : opts.basis === "all" ? c.total : months.reduce((n, m) => n + m.cost, 0);
     const earnedUsd = round2(earned.get(id)?.net ?? 0);
-    const costUsd = round2(costInr / rate);
-    const lineInr: Lines = !c
-      ? { build: 0, presets: 0, updates: 0 }
-      : opts.basis === "all"
-        ? c.lines
-        : c.monthLines
-            .filter((m) => inRange(m.month, opts.from, opts.to))
-            .reduce((n, m) => ({ build: n.build + m.build, presets: n.presets + m.presets, updates: n.updates + m.updates }), {
-              build: 0,
-              presets: 0,
-              updates: 0,
-            });
+    const costUsd = round2(usdOf(months));
+    const lineMonths = !c ? [] : opts.basis === "all" ? c.monthLines : c.monthLines.filter((m) => inRange(m.month, opts.from, opts.to));
+    const linesUsd = lineMonths.reduce(
+      (n, m) => ({
+        build: n.build + m.build / rateFor(m.month),
+        presets: n.presets + m.presets / rateFor(m.month),
+        updates: n.updates + m.updates / rateFor(m.month),
+      }),
+      { build: 0, presets: 0, updates: 0 }
+    );
     const x = extras.get(id) ?? { adsUsd: 0, serviceTeamUsd: 0 };
     const totalUsd = round2(costUsd + x.adsUsd + x.serviceTeamUsd);
     if (costInr === 0 && earnedUsd === 0 && totalUsd === 0) continue;
@@ -90,7 +101,7 @@ export function costVsEarning(
       live: c?.live ?? true,
       costInr: Math.round(costInr),
       costUsd,
-      linesUsd: { build: round2(lineInr.build / rate), presets: round2(lineInr.presets / rate), updates: round2(lineInr.updates / rate) },
+      linesUsd: { build: round2(linesUsd.build), presets: round2(linesUsd.presets), updates: round2(linesUsd.updates) },
       unpricedHours: c?.unpricedHours ?? 0,
       fixedDays: c?.fixedDays ?? 0,
       earnedUsd,

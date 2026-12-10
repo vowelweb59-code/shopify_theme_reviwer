@@ -19,12 +19,15 @@ export function firstSaleMonths(sales: SalesMonth[]): Map<string, string> {
   return first;
 }
 
+const at = (v: number | ((month: string) => number), month: string) => (typeof v === "function" ? v(month) : v);
+
 export function costExtras(opts: {
   sales: SalesMonth[];
   adSpend: AdSpendInput[];
   adsManagerThemeIds: Set<string>;
-  adsManagerMonthlyUsd: number;
-  commissionPerSaleUsd: number;
+  /** USD, or a function of the month (the INR amount converted at that month's rate). */
+  adsManagerMonthlyUsd: number | ((month: string) => number);
+  commissionPerSaleUsd: number | ((month: string) => number);
   from: string | null;
   to: string | null;
 }): Map<string, Extras> {
@@ -39,21 +42,22 @@ export function costExtras(opts: {
   for (const a of opts.adSpend) if (inRange(a.month, opts.from, opts.to)) get(a.themeId).adsUsd += a.usd;
 
   // Commission on net sales (refunds subtract), never on the first month the theme sold.
-  if (opts.commissionPerSaleUsd > 0) {
-    for (const s of opts.sales) {
-      if (!inRange(s.month, opts.from, opts.to) || s.month <= (first.get(s.themeId) ?? s.month)) continue;
-      const e = get(s.themeId);
-      e.commissionSales += s.netSales;
-      e.commissionUsd += s.netSales * opts.commissionPerSaleUsd;
-    }
+  for (const s of opts.sales) {
+    const perSale = at(opts.commissionPerSaleUsd, s.month);
+    if (perSale <= 0 || !inRange(s.month, opts.from, opts.to) || s.month <= (first.get(s.themeId) ?? s.month)) continue;
+    const e = get(s.themeId);
+    e.commissionSales += s.netSales;
+    e.commissionUsd += s.netSales * perSale;
   }
 
   // The ads manager's month, split over their themes by ad spend.
-  if (opts.adsManagerMonthlyUsd > 0 && opts.adsManagerThemeIds.size > 0) {
+  if (opts.adsManagerThemeIds.size > 0) {
     const months = new Set<string>();
     for (const s of opts.sales) if (opts.adsManagerThemeIds.has(s.themeId) && inRange(s.month, opts.from, opts.to)) months.add(s.month);
     for (const a of opts.adSpend) if (opts.adsManagerThemeIds.has(a.themeId) && inRange(a.month, opts.from, opts.to)) months.add(a.month);
     for (const month of months) {
+      const monthlyUsd = at(opts.adsManagerMonthlyUsd, month);
+      if (monthlyUsd <= 0) continue;
       const spend = new Map<string, number>();
       for (const a of opts.adSpend)
         if (a.month === month && opts.adsManagerThemeIds.has(a.themeId) && a.usd > 0) spend.set(a.themeId, (spend.get(a.themeId) ?? 0) + a.usd);
@@ -62,7 +66,7 @@ export function costExtras(opts: {
         : new Map(opts.sales.filter((s) => s.month === month && opts.adsManagerThemeIds.has(s.themeId)).map((s) => [s.themeId, 1] as const));
       const total = [...weights.values()].reduce((n, w) => n + w, 0);
       if (total <= 0) continue;
-      for (const [themeId, w] of weights) get(themeId).adsManagerUsd += (opts.adsManagerMonthlyUsd * w) / total;
+      for (const [themeId, w] of weights) get(themeId).adsManagerUsd += (monthlyUsd * w) / total;
     }
   }
 
