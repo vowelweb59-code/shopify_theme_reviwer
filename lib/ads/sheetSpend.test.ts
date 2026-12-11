@@ -36,12 +36,40 @@ describe("accountInfoFromRows", () => {
       ["", "", "", "", "", ""],
     ]);
     expect(r).toEqual([
-      { account: "Main", currency: "USD", lifetime: 12345.6, balance: 250.5, note: "Spending limit minus served", updated: "2026-12-10" },
-      { account: "India", currency: "INR", lifetime: 98000, balance: null, note: "Automatic payments: no balance", updated: "2026-12-10" },
+      {
+        account: "Main",
+        currency: "USD",
+        lifetime: 12345.6,
+        balance: 250.5,
+        note: "Spending limit minus served",
+        updated: "2026-12-10",
+        monthSpend: null,
+        monthBudget: null,
+      },
+      {
+        account: "India",
+        currency: "INR",
+        lifetime: 98000,
+        balance: null,
+        note: "Automatic payments: no balance",
+        updated: "2026-12-10",
+        monthSpend: null,
+        monthBudget: null,
+      },
     ]);
   });
 
   it("returns nothing for a tab without the header", () => {
     expect(accountInfoFromRows([["x"]])).toEqual([]);
+  });
+});
+
+describe("accountInfoFromRows with this month's spend and budget", () => {
+  it("reads the two newer columns when the script writes them", () => {
+    const [a] = accountInfoFromRows([
+      ["Account", "Currency", "Lifetime spend", "Balance", "Balance note", "Updated", "This month spend", "This month budget"],
+      ["Main", "USD", 1000, "", "Automatic payments: no balance", "2026-12-11", 310.5, 1860],
+    ]);
+    expect(a).toMatchObject({ monthSpend: 310.5, monthBudget: 1860, balance: null });
   });
 });

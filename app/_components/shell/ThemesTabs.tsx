@@ -10,6 +10,7 @@ const TABS = [
   { href: "/projects", label: "Product Team", hint: "Theme projects, deadlines, the team and current work" },
   { href: "/reviews", label: "Reviews", hint: "Every customer per theme, with or without a Theme Store review" },
   { href: "/cost-vs-earning", label: "Cost vs Earning", hint: "What each theme cost to make against what it earned in a sales period" },
+  { href: "/google-ads", label: "Google Ads", hint: "Each Google Ads account's balance, this month's spend and budget, and spend by theme" },
   { href: "/sales", label: "Sales", hint: "Theme sales next to GA4 Try Theme clicks and installs" },
   { href: "/analytics", label: "Analytics", hint: "GA4 traffic, installs and geography per theme" },
   { href: "/demo-store", label: "Shopify Theme Store", hint: "Theme Store listings, rankings and demo stores" },

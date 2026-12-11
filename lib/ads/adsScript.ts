@@ -30,7 +30,7 @@ function main() {
 
 function run() {
   var rows = [['Month', 'Account', 'Currency', 'Campaign', 'Cost']];
-  var info = [['Account', 'Currency', 'Lifetime spend', 'Balance', 'Balance note', 'Updated']];
+  var info = [['Account', 'Currency', 'Lifetime spend', 'Balance', 'Balance note', 'Updated', 'This month spend', 'This month budget']];
   var to = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd');
   var d = new Date();
   d.setUTCDate(1);
@@ -45,12 +45,12 @@ function run() {
     while (accounts.hasNext()) {
       AdsManagerApp.select(accounts.next());
       collect(query, rows);
-      collectInfo(info);
+      collectInfo(info, rows, to.substring(0, 7));
     }
   } else {
     log('Single account: ' + AdsApp.currentAccount().getName());
     collect(query, rows);
-    collectInfo(info);
+    collectInfo(info, rows, to.substring(0, 7));
   }
   write(rows, info);
   log('Wrote ' + (rows.length - 1) + ' spend rows and ' + (info.length - 1) + ' accounts.');
@@ -74,7 +74,7 @@ function collect(query, rows) {
 
 // Lifetime spend and the account's balance. Balance exists only for accounts with an approved account budget (monthly invoicing or a prepaid
 // budget): spending limit minus what has been served. Automatic-payment (card) accounts have none, so the note says so.
-function collectInfo(info) {
+function collectInfo(info, rows, thisMonth) {
   var account = AdsApp.currentAccount();
   COVERED[account.getName()] = true;
   var lifetime = '';
@@ -107,7 +107,32 @@ function collectInfo(info) {
   } catch (e) {
     note = 'Balance not readable: ' + e;
   }
-  info.push([account.getName(), account.getCurrencyCode(), lifetime, balance, note, Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd')]);
+  var monthSpend = 0;
+  for (var i = 0; i < rows.length; i++) if (rows[i][0] === thisMonth && rows[i][1] === account.getName()) monthSpend += Number(rows[i][4]);
+  info.push([account.getName(), account.getCurrencyCode(), lifetime, balance, note, Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd'), monthSpend, monthBudget(thisMonth)]);
+}
+
+// This month's budget: the daily budgets of the enabled campaigns (a budget shared by several campaigns counts once) times the days in the month.
+function monthBudget(thisMonth) {
+  try {
+    var result = AdsApp.search(
+      'SELECT campaign_budget.id, campaign_budget.amount_micros, campaign_budget.period FROM campaign ' +
+      "WHERE campaign.status = 'ENABLED' AND campaign_budget.status = 'ENABLED'"
+    );
+    var seen = {};
+    var daily = 0;
+    while (result.hasNext()) {
+      var b = result.next().campaignBudget;
+      if (seen[b.id] || String(b.period) !== 'DAILY') continue;
+      seen[b.id] = true;
+      daily += Number(b.amountMicros) / 1000000;
+    }
+    var parts = thisMonth.split('-');
+    return daily * new Date(Date.UTC(Number(parts[0]), Number(parts[1]), 0)).getUTCDate();
+  } catch (e) {
+    log('No budget for ' + AdsApp.currentAccount().getName() + ': ' + e);
+    return '';
+  }
 }
 
 function writeLog() {

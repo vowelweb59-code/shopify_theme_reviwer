@@ -49,6 +49,9 @@ export type AccountInfo = {
   balance: number | null;
   note: string;
   updated: string | null;
+  /** What the account spent this month, and the month's budget (daily budgets x days) in its currency; null when the sheet's script is older than these columns. */
+  monthSpend: number | null;
+  monthBudget: number | null;
 };
 
 /** The "Accounts" tab a Google Ads script writes: Account | Currency | Lifetime spend | Balance | Balance note | Updated. */
@@ -56,7 +59,16 @@ export function accountInfoFromRows(rows: unknown[][]): AccountInfo[] {
   const hi = rows.findIndex((r) => r.map((c) => cell(c).toLowerCase()).includes("lifetime spend"));
   if (hi < 0) return [];
   const head = rows[hi].map((c) => cell(c).toLowerCase());
-  const [iA, iC, iL, iB, iN, iU] = ["account", "currency", "lifetime spend", "balance", "balance note", "updated"].map((n) => head.indexOf(n));
+  const [iA, iC, iL, iB, iN, iU, iMS, iMB] = [
+    "account",
+    "currency",
+    "lifetime spend",
+    "balance",
+    "balance note",
+    "updated",
+    "this month spend",
+    "this month budget",
+  ].map((n) => head.indexOf(n));
   const out: AccountInfo[] = [];
   for (const r of rows.slice(hi + 1)) {
     const account = cell(r[iA]);
@@ -68,6 +80,8 @@ export function accountInfoFromRows(rows: unknown[][]): AccountInfo[] {
       balance: parseAdsMoney(cell(r[iB])),
       note: iN >= 0 ? cell(r[iN]) : "",
       updated: iU >= 0 ? cell(r[iU]) || null : null,
+      monthSpend: iMS >= 0 ? parseAdsMoney(cell(r[iMS])) : null,
+      monthBudget: iMB >= 0 ? parseAdsMoney(cell(r[iMB])) : null,
     });
   }
   return out;
