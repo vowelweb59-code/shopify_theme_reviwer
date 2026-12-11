@@ -6,8 +6,27 @@ export const ADS_SPEND_SCRIPT = `// Writes campaign cost by month to a Google Sh
 // 2. Run once (Authorize), check the "Spend" and "Accounts" tabs fill, then set the schedule to Daily.
 var SHEET_URL = 'PASTE_THE_SHEET_ADDRESS_HERE';
 var MONTHS_BACK = 48; // the first run reads all history; set to 3 afterwards so a run is quick
+var LOG = [['Time (UTC)', 'Message']];
 
+function log(message) {
+  Logger.log(message);
+  LOG.push([Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd HH:mm:ss'), String(message)]);
+}
+
+// Every run writes a "Log" tab in the sheet saying what it read and what failed, so an empty "Spend" tab can be explained.
 function main() {
+  if (SHEET_URL.indexOf('PASTE_') === 0) throw new Error('Set SHEET_URL at the top of the script to the Google Sheet address.');
+  try {
+    run();
+  } catch (e) {
+    log('ERROR: ' + e);
+    writeLog();
+    throw e;
+  }
+  writeLog();
+}
+
+function run() {
   var rows = [['Month', 'Account', 'Currency', 'Campaign', 'Cost']];
   var info = [['Account', 'Currency', 'Lifetime spend', 'Balance', 'Balance note', 'Updated']];
   var to = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd');
@@ -20,29 +39,33 @@ function main() {
     "WHERE segments.date BETWEEN '" + from + "' AND '" + to + "' AND metrics.cost_micros > 0";
   if (typeof AdsManagerApp !== 'undefined') {
     var accounts = AdsManagerApp.accounts().get();
+    log('Manager account: ' + accounts.totalNumEntities() + ' accounts under it');
     while (accounts.hasNext()) {
       AdsManagerApp.select(accounts.next());
       collect(query, rows);
       collectInfo(info);
     }
   } else {
+    log('Single account: ' + AdsApp.currentAccount().getName());
     collect(query, rows);
     collectInfo(info);
   }
   write(rows, info);
-  Logger.log('Wrote ' + (rows.length - 1) + ' spend rows and ' + (info.length - 1) + ' accounts.');
+  log('Wrote ' + (rows.length - 1) + ' spend rows and ' + (info.length - 1) + ' accounts.');
 }
 
 function collect(query, rows) {
   var account = AdsApp.currentAccount();
+  var before = rows.length;
   try {
     var result = AdsApp.search(query);
     while (result.hasNext()) {
       var r = result.next();
       rows.push([String(r.segments.month).substring(0, 7), account.getName(), account.getCurrencyCode(), r.campaign.name, Number(r.metrics.costMicros) / 1000000]);
     }
+    log(account.getName() + ': ' + (rows.length - before) + ' spend rows');
   } catch (e) {
-    Logger.log('Skipped ' + account.getName() + ': ' + e); // a manager account has no campaigns
+    log('Skipped ' + account.getName() + ': ' + e); // a manager account has no campaigns
   }
 }
 
@@ -57,7 +80,8 @@ function collectInfo(info) {
     var life = AdsApp.search('SELECT metrics.cost_micros FROM customer');
     if (life.hasNext()) lifetime = Number(life.next().metrics.costMicros) / 1000000;
   } catch (e) {
-    return; // a manager account has no spend of its own
+    log('No lifetime spend for ' + account.getName() + ': ' + e); // a manager account has no spend of its own
+    return;
   }
   try {
     var b = AdsApp.search(
@@ -80,6 +104,13 @@ function collectInfo(info) {
     note = 'Balance not readable: ' + e;
   }
   info.push([account.getName(), account.getCurrencyCode(), lifetime, balance, note, Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd')]);
+}
+
+function writeLog() {
+  var sheet = SpreadsheetApp.openByUrl(SHEET_URL);
+  var tab = sheet.getSheetByName('Log') || sheet.insertSheet('Log');
+  tab.clear();
+  tab.getRange(1, 1, LOG.length, 2).setValues(LOG);
 }
 
 function write(rows, info) {
