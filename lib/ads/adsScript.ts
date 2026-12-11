@@ -6,14 +6,16 @@ export const ADS_SPEND_SCRIPT = `// Writes campaign cost by month to a Google Sh
 // 2. Run once (Authorize), check the "Spend" and "Accounts" tabs fill, then set the schedule to Daily.
 var SHEET_URL = 'PASTE_THE_SHEET_ADDRESS_HERE';
 var MONTHS_BACK = 48; // the first run reads all history; set to 3 afterwards so a run is quick
-var LOG = [['Time (UTC)', 'Message']];
+var LOG = [];
+var COVERED = {}; // the accounts this run read, so only their rows in the sheet are replaced
 
 function log(message) {
   Logger.log(message);
   LOG.push([Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd HH:mm:ss'), String(message)]);
 }
 
-// Every run writes a "Log" tab in the sheet saying what it read and what failed, so an empty "Spend" tab can be explained.
+// Several scripts (one per account, no manager account) can share one sheet: each run replaces only its own accounts' rows.
+// Every run also adds to a "Log" tab saying what it read and what failed, so an empty "Spend" tab can be explained.
 function main() {
   if (SHEET_URL.indexOf('PASTE_') === 0) throw new Error('Set SHEET_URL at the top of the script to the Google Sheet address.');
   try {
@@ -56,6 +58,7 @@ function run() {
 
 function collect(query, rows) {
   var account = AdsApp.currentAccount();
+  COVERED[account.getName()] = true;
   var before = rows.length;
   try {
     var result = AdsApp.search(query);
@@ -73,6 +76,7 @@ function collect(query, rows) {
 // budget): spending limit minus what has been served. Automatic-payment (card) accounts have none, so the note says so.
 function collectInfo(info) {
   var account = AdsApp.currentAccount();
+  COVERED[account.getName()] = true;
   var lifetime = '';
   var balance = '';
   var note = '';
@@ -109,18 +113,28 @@ function collectInfo(info) {
 function writeLog() {
   var sheet = SpreadsheetApp.openByUrl(SHEET_URL);
   var tab = sheet.getSheetByName('Log') || sheet.insertSheet('Log');
+  var old = tab.getLastRow() > 1 ? tab.getRange(2, 1, tab.getLastRow() - 1, 2).getValues() : [];
+  var all = [['Time (UTC)', 'Message']].concat([].concat(old, LOG).slice(-300));
   tab.clear();
-  tab.getRange(1, 1, LOG.length, 2).setValues(LOG);
+  tab.getRange(1, 1, all.length, 2).setValues(all);
 }
 
 function write(rows, info) {
   var sheet = SpreadsheetApp.openByUrl(SHEET_URL);
-  var tab = sheet.getSheetByName('Spend') || sheet.insertSheet('Spend');
+  merge(sheet, 'Spend', rows, 1, true);
+  merge(sheet, 'Accounts', info, 0, false);
+}
+
+// Keeps the other accounts' rows already in the tab and replaces the rows of the accounts this run covered.
+function merge(sheet, name, fresh, accountColumn, textFirstColumn) {
+  var tab = sheet.getSheetByName(name) || sheet.insertSheet(name);
+  var width = fresh[0].length;
+  var old = tab.getLastRow() > 1 ? tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues() : [];
+  var kept = [];
+  for (var i = 0; i < old.length; i++) if (!COVERED[old[i][accountColumn]]) kept.push(old[i]);
+  var all = [fresh[0]].concat(kept, fresh.slice(1));
   tab.clear();
-  tab.getRange(1, 1, rows.length, 1).setNumberFormat('@'); // keep 2026-11 as text, not a date
-  tab.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
-  var accounts = sheet.getSheetByName('Accounts') || sheet.insertSheet('Accounts');
-  accounts.clear();
-  accounts.getRange(1, 1, info.length, info[0].length).setValues(info);
+  if (textFirstColumn) tab.getRange(1, 1, all.length, 1).setNumberFormat('@'); // keep 2026-11 as text, not a date
+  tab.getRange(1, 1, all.length, width).setValues(all);
 }
 `;
