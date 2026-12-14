@@ -214,8 +214,8 @@ graphify (and its git hooks), `scripts/archive/` one-offs, the Duplicate project
 
 **Owner to do**
 
-1. **Env files and backups** (`.env.local`, `.env.production.local`, `backups/`) must exist in `C:\dev\shopify-theme-auditor`; recreate or copy them in if missing. The old OneDrive folder can be deleted once nothing is needed from it.
-2. Check Render deployed the latest push; then **re-read older months** for log 118: `service-reread-stored.ts --from=2023-06` (dry run), then `--apply`.
+1. ~~Env files and backups~~ **Done 2026-12-14**: `.env.local`, `.env.production.local` and `backups/` confirmed in `C:\dev\shopify-theme-auditor`. The old OneDrive folder can be deleted once nothing is needed from it.
+2. ~~Re-read older months for log 118~~ **Done 2026-12-14** (Render checked by the owner, `--from=2023-06 --apply`): 15 entries removed, 17 created, parsed hours 27,734 h -> 28,029 h (+295 h, more than the removals suggest: probably entries rejected as duplicates now counting; spot-check e.g. 2026-10).
 3. Drop the attendance collections: `scripts/drop-unused-collections.ts` (dry run, then `--apply`; removes `attendancemessages`, `attendancesyncs`).
 4. Team page (Product Team > Team) after the deploy: Ghanshyam = Department WordPress; Payal Thakur = Left on 2026-11-01; Aaquib Iqbal = Left on 2026-12-12; Arti Mishra = Left on her last report day.
 5. Zoho Mail review sending (log 106): create the Zoho server-based app, set `ZOHO_CLIENT_ID/SECRET/DATA_CENTER` on Render, sign in once per mailbox. Not run against Zoho yet.
@@ -253,7 +253,7 @@ HeadsetGallery was attached by `add-service-project.ts "HeadsetGallery" --profil
 **Verify (built, not seen on live data or in a browser)**: overview "Taken" in Month view (log 113), Team performance Overview tables (114), DM team count popout (116),
 Update-project design/development days (117), Deadlines tables and stage deadlines (110), Reviews tab suggestions and Zoho send (96, 105, 106), Presets charts (97), Cost vs Earning.
 
-**Data to settle (Service)**: Angela Blunt has 6 entries / 14.9 h unplaced (two open projects); "Andrew Johnson – Hasan" has reports on no project (log 81);
+**Data to settle (Service)**: Angela Blunt has 6 entries / 14.9 h unplaced (two open projects); "Andrew Johnson – Hasan" reports were on no project because both of the client's projects (same Upwork profile, no `chatKeywords`, both COMPLETED) matched "Hasan" (found 2026-12-14; owner: all DM hours go to **Andrew Johnson – Hasan (AI Video Creation)**). Done: the 4 entries on the old project (9.5 h, Sapana Singh) moved to it. **Owner still to do**: put `Andrew Johnson` in the AI Video project's Settings > "Written in Chat as" and Save (places the 8 unplaced entries and all future ones; keep the old project's field empty), then check the project reopens to Active (else set by hand);
 69 completed projects still carry the plain BD "Aliasger" (`Downloads/Aliasger-projects-to-classify.csv`); Sam Taye - Ashfaque stays unpriced; four fixed-price projects with
 "no price" (Touria Mohaiti, Arsalan Lakhani, Asadullah Grp, Luisa Rivera) need a price in the contract editor; the DM filter may still drop reports from people not on a
 project's team (add them to its team in Settings, or press Import month).
