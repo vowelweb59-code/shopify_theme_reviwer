@@ -6,7 +6,7 @@ import { ServiceProjectSpace } from "@/models/service-project-space";
 // Connects ONE Chat space to a Service project, so it shows inside that project's tab in Live Project Chat Summary (owner, 2026-11-26: "Lulu
 // Designs goes inside Stacy King"). The project is found by its exact name and must be exactly one. The space needs no reviewed list yet.
 // Several spaces can sit under one project. Dry run unless --apply; the owner runs --apply. Audit: project_space.link. --unlink removes it.
-// To link all the name matches at once, use link-matched-spaces.ts.
+// Two projects with the same name: pass --project-id=<uuid> instead of --project. To link all the name matches at once, use link-matched-spaces.ts.
 //
 //   npx tsx --env-file=.env.production.local scripts/set-space-project.ts --space=spaces/AAQAYekyB1Y --project="Stacy King" [--name="Space name"] [--apply]
 //   npx tsx --env-file=.env.production.local scripts/set-space-project.ts --space=spaces/AAQAYekyB1Y --unlink [--apply]
@@ -21,7 +21,7 @@ const arg = (name: string) =>
 async function main() {
   const space = arg("space");
   const projectName = arg("project");
-  if (!space?.startsWith("spaces/") || (!unlink && !projectName)) {
+  if (!space?.startsWith("spaces/") || (!unlink && !projectName && !arg("project-id"))) {
     throw new Error('Usage: set-space-project.ts --space=spaces/XXXX --project="Exact project name" [--name="Space name"] [--apply]  (or --unlink)');
   }
   await connectToDatabase();
@@ -36,7 +36,10 @@ async function main() {
     return console.log("Done.");
   }
 
-  const projects = await ServiceProject.find({ name: projectName }).select("name status").lean<Array<{ _id: string; name: string; status: string }>>();
+  const projectId = arg("project-id");
+  const projects = await ServiceProject.find(projectId ? { _id: projectId } : { name: projectName })
+    .select("name status")
+    .lean<Array<{ _id: string; name: string; status: string }>>();
   if (projects.length !== 1) throw new Error(`Expected exactly one project named "${projectName}", found ${projects.length}. Nothing changed.`);
   const p = projects[0];
   const displayName = arg("name") ?? existing?.displayName ?? null;

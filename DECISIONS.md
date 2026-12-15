@@ -166,7 +166,7 @@ Models: `models/service-*.ts` (`_id` = UUID string; project embeds `contract`, `
 - **Revenue**: the Revenue tab is gone (log 113). Sales-sheet money is in `service_revenue_taken`, matched per project by profile
   (`by-project.ts`). New months: `scripts/import-revenue-sheet.ts "<xlsx>" --months=YYYY-MM --apply`; one row fix: `scripts/set-revenue-row.ts`; one row the sheet lacks: `scripts/add-revenue-row.ts` (a month re-import replaces it, re-add after). Newest month imported: Oct 2026.
 - **Live Project Chat Summary** (`/service/space-scan`, `lib/service/chat/space-scan.ts`, `import/space-insights.ts`): one tab per Active project, pending tasks +
-  opportunities from the project's Chat space(s) (links in `service_project_spaces`; `set-space-project.ts`, `link-matched-spaces.ts`, `match-spaces.ts`).
+  opportunities from the project's Chat space(s) (links in `service_project_spaces`; `set-space-project.ts` (`--project-id=<uuid>` when two projects share a name), `link-matched-spaces.ts`, `match-spaces.ts`).
   Judging is done by Claude Code (`claude -p`, owner's subscription) on the owner's PC by `space-daily.ts`: reads each connected space's last 90 days through the
   token-protected export, compares with a snapshot, calls Claude only when threads changed, validates and stores the list (backup first). New active projects
   are linked automatically when exactly one space matches strongly. A project that leaves the Active list drops out of tabs and job (list kept).
