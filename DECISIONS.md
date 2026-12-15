@@ -149,7 +149,7 @@ Models: `models/service-*.ts` (`_id` = UUID string; project embeds `contract`, `
 
 ### Overview and pages
 
-- `/service`: tabs Active (Active, Blocked, Partial hold) | On hold | Not started | Closed | All; type All | Timer | Fixed; Week | Month period with calendar
+- `/service`: BA filter chips (`?ba=Name` or `none`, owner 2026-12-15; counts and totals follow it); tabs Active (Active, Blocked, Partial hold) | On hold | Not started | Closed | All; type All | Timer | Fixed; Week | Month period with calendar
   picker; "My team only" switch; "DM team" column ("N members", click lists people with hours; inactive and left members included); BA / BD column;
   every table sorted by money for the selected period (hours x rate). **On hold groups**: No activity (30 calendar days), Waiting for client, Moved to
   another department (others reported in 30 days, no team report), Team reported. **Month view shows "Taken" from the sales sheet** next to what hours
@@ -165,6 +165,7 @@ Models: `models/service-*.ts` (`_id` = UUID string; project embeds `contract`, `
   The 136 closed projects without a review stay unrated (no automatic source left: sheet and New Project Update both exhausted).
 - **Revenue**: the Revenue tab is gone (log 113). Sales-sheet money is in `service_revenue_taken`, matched per project by profile
   (`by-project.ts`). New months: `scripts/import-revenue-sheet.ts "<xlsx>" --months=YYYY-MM --apply`; one row fix: `scripts/set-revenue-row.ts`; one row the sheet lacks: `scripts/add-revenue-row.ts` (a month re-import replaces it, re-add after). Newest month imported: Oct 2026.
+- **Approach again** (`/service/re-approach`, `lib/service/reapproach/score.ts`, owner 2026-12-15): finished clients ranked for new work from review stars, worth, repeat business and recency (data only, no Chat reading; a Chat pass is the next step if wanted); BA filter; clients with a running project or a 1-2 star review left out. Not yet seen on live data.
 - **Live Project Chat Summary** (`/service/space-scan`, `lib/service/chat/space-scan.ts`, `import/space-insights.ts`): one tab per Active project, pending tasks +
   opportunities from the project's Chat space(s) (links in `service_project_spaces`; `set-space-project.ts` (`--project-id=<uuid>` when two projects share a name), `link-matched-spaces.ts`, `match-spaces.ts`).
   Judging is done by Claude Code (`claude -p`, owner's subscription) on the owner's PC by `space-daily.ts`: reads each connected space's last 90 days through the

@@ -83,7 +83,7 @@ const STATUS_TABS = [
 ] as const;
 
 /** The period being looked at: a Monday-to-Sunday week or a calendar month (owner, 2026-11-17: look back at any past week or month). */
-type Per = { by?: "month"; on?: string; hold?: string };
+type Per = { by?: "month"; on?: string; hold?: string; ba?: string };
 const href = (tab: string, status: string, teamOnly: boolean, per: Per = {}) => {
   const q = new URLSearchParams();
   if (tab !== DEFAULT_TAB) q.set("tab", tab);
@@ -92,6 +92,7 @@ const href = (tab: string, status: string, teamOnly: boolean, per: Per = {}) => 
   if (per.by) q.set("by", per.by);
   if (per.on) q.set("on", per.on);
   if (per.hold && status === "on_hold") q.set("hold", per.hold);
+  if (per.ba) q.set("ba", per.ba);
   return q.size ? `/service?${q}` : "/service";
 };
 const isoDay = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null);
@@ -199,14 +200,14 @@ function MoneyCell({ cents, scope }: { cents: number; scope: number | null }) {
 export default async function ServiceOverviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; status?: string; hours?: string; by?: string; on?: string; hold?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; hours?: string; by?: string; on?: string; hold?: string; ba?: string }>;
 }) {
   const sp = await searchParams;
   const teamOnly = sp.hours === "team";
   // The list as it is now (owner, 2026-11-23): a project's Back link returns here, same period and filters.
   const here = (() => {
     const q = new URLSearchParams();
-    for (const k of ["tab", "status", "hours", "by", "on", "hold"] as const) if (sp[k]) q.set(k, sp[k]!);
+    for (const k of ["tab", "status", "hours", "by", "on", "hold", "ba"] as const) if (sp[k]) q.set(k, sp[k]!);
     return q.size ? `/service?${q}` : "/service";
   })();
   const tab = TABS.find((t) => t.id === sp.tab) ?? TABS.find((t) => t.id === DEFAULT_TAB)!;
@@ -329,7 +330,15 @@ export default async function ServiceOverviewPage({
       isMovedToOtherDept(p, lastAnyDay.get(p._id) ?? "", lastDmDay.get(p._id) ?? "", movedCutoff) ? { ...p, status: "ON_HOLD" as const, movedDept: true } : p,
     ];
   });
-  const ofType = all.filter(tab.match);
+  // BA filter (owner, 2026-12-15): only the projects whose Business Analyst is the chosen one; "none" = projects with no BA. Counts and totals follow it.
+  const NO_BA = "none";
+  const baOf = (p: Row) => who(p, "BUSINESS_ANALYST");
+  const baOptions = [...new Set(all.flatMap((p) => p.people.filter((x) => x.role === "BUSINESS_ANALYST").map((x) => canonicalBa(x.name))))].sort((a, b) =>
+    a.localeCompare(b)
+  );
+  const baFilter = sp.ba === NO_BA || (sp.ba && baOptions.includes(sp.ba)) ? sp.ba : undefined;
+  const baMatches = (p: Row) => !baFilter || (baFilter === NO_BA ? !baOf(p) : baOf(p).split(", ").includes(baFilter));
+  const ofType = all.filter(tab.match).filter(baMatches);
   const inStatus = ofType.filter(status.match);
   const counts = (s: (typeof STATUS_TABS)[number]) => ofType.filter(s.match).length;
 
@@ -344,7 +353,7 @@ export default async function ServiceOverviewPage({
   const unit = byMonth ? "month" : "week";
   const prevOn = byMonth ? shiftMonth(anchor, -1) : shiftWeek(week.start, -1);
   const nextOn = byMonth ? shiftMonth(anchor, 1) : shiftWeek(week.start, 1);
-  const h = (t: string, st: string, tm: boolean, p: Per = per) => href(t, st, tm, p);
+  const h = (t: string, st: string, tm: boolean, p: Per = per) => href(t, st, tm, { ...p, ba: baFilter });
   const thisWeek = new Map<string, number>();
   for (const e of await entriesFor("ANY", week)) {
     const pid = projectOf(e, att.owner);
@@ -484,6 +493,7 @@ export default async function ServiceOverviewPage({
             {teamOnly && <input type="hidden" name="hours" value="team" />}
             {byMonth && <input type="hidden" name="by" value="month" />}
             {holdFilter && <input type="hidden" name="hold" value={holdFilter} />}
+            {baFilter && <input type="hidden" name="ba" value={baFilter} />}
             <label className="text-zinc-500" htmlFor="jump-date">
               Jump to a date
             </label>
@@ -512,6 +522,22 @@ export default async function ServiceOverviewPage({
             {teamOnly ? "✓ " : ""}My team only
           </Link>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-zinc-500">BA</span>
+        <Segments
+          chips
+          items={[
+            {
+              to: href(tab.id, status.id, teamOnly, { ...per }),
+              text: "All BAs",
+              on: !baFilter,
+            },
+            ...baOptions.map((n) => ({ to: href(tab.id, status.id, teamOnly, { ...per, ba: n }), text: n, on: baFilter === n })),
+            { to: href(tab.id, status.id, teamOnly, { ...per, ba: NO_BA }), text: "No BA", on: baFilter === NO_BA },
+          ]}
+        />
       </div>
 
       {status.id === "on_hold" && (

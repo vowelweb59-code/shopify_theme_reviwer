@@ -6,11 +6,12 @@ import { Tabs } from "@/app/_components/ui/Tabs";
 // The Service Team section's own tab strip: every page under /service sits behind it, apart from the theme team's pages.
 // Owner, 2026-11-16: only the projects overview is shown for now; the other tabs are hidden (their pages still exist and open by
 // URL) and will be brought back one at a time by moving them into VISIBLE.
-const VISIBLE = new Set(["/service", "/service/performance", "/service/space-scan"]);
+const VISIBLE = new Set(["/service", "/service/performance", "/service/space-scan", "/service/re-approach"]);
 const ALL_TABS = [
   { href: "/service", label: "Projects", exact: true },
   { href: "/service/performance", label: "Team performance" },
   { href: "/service/space-scan", label: "Live Project Chat Summary" },
+  { href: "/service/re-approach", label: "Approach again" },
   { href: "/service/projects", label: "Projects" },
   { href: "/service/team", label: "Team" },
   { href: "/service/departments", label: "Departments" },
