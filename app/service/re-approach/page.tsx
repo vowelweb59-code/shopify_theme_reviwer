@@ -3,7 +3,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { canonicalBa } from "@/lib/service/ba-members";
 import { loadAllTimeEntries } from "@/lib/service/hours/all-time";
 import { expandAllocations, loadAttribution, projectOf } from "@/lib/service/hours/attribution";
-import { istDate } from "@/lib/service/import/text";
+import { istDate, normalizeName } from "@/lib/service/import/text";
 import { rankProspects, type ClosedProject } from "@/lib/service/reapproach/score";
 import { fmtUsd } from "@/lib/service/ui/format";
 import { ServiceClient } from "@/models/service-client";
@@ -97,6 +97,9 @@ export default async function ReApproachPage({ searchParams }: { searchParams: P
     groups.set(key, g);
   }
   const all = [...groups.values()];
+  // The same person can be a separate client record on another Upwork profile: a running project under any record of that name rules them out.
+  const activeNames = new Set(all.filter((g) => g.hasOpenProject).map((g) => normalizeName(g.name)));
+  for (const g of all) if (activeNames.has(normalizeName(g.name))) g.hasOpenProject = true;
   const ranked = rankProspects(
     all.filter((g) => !blocked.has(g.key)),
     today
@@ -118,8 +121,8 @@ export default async function ReApproachPage({ searchParams }: { searchParams: P
         <p className="mt-1 text-sm text-zinc-500">
           Finished clients worth contacting for new work, best first. Ranked from review stars, what the work was worth, repeat business and how recently we
           last reported. This is from the app&apos;s data only; check the project&apos;s Chat space before writing to a client. Clients with a project still
-          running, and clients with a 1 or 2 star review, are left out. Use &ldquo;Do not approach&rdquo; on a row for a client we must not contact again (for example a
-          5-star client who asked us not to); they move to the list at the bottom, where you can allow them again.
+          running, and clients with a 1 or 2 star review, are left out. Use &ldquo;Do not approach&rdquo; on a row for a client we must not contact again (for
+          example a 5-star client who asked us not to); they move to the list at the bottom, where you can allow them again.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
