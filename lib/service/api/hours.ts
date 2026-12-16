@@ -95,7 +95,7 @@ export async function entriesFor(scope: { clientId: string | null; projectId: st
   return expandAllocations(rows);
 }
 
-export const senderNames = (): Promise<Map<string, string>> => memo("service:sender-names", 20_000, senderNamesUncached);
+export const senderNames = (): Promise<Map<string, string>> => memo("service:sender-names", 60_000, senderNamesUncached);
 
 async function senderNamesUncached(): Promise<Map<string, string>> {
   const rows = await ServiceChatSender.find().select("externalId displayName").lean<Array<{ externalId: string; displayName: string }>>();

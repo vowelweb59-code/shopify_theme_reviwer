@@ -25,8 +25,8 @@ export function liveProjectsOf<T extends { clientId: string | null; status: stri
   return projects.filter((p) => !CLOSED_STATUSES.has(p.status) || !p.clientId || !hasOpen.has(p.clientId));
 }
 
-/** Cached for 20 s (every Service page asks for it); writers call `forgetMemo("service:")`. */
-export const loadAttribution = () => memo("service:attribution", 20_000, loadAttributionUncached);
+/** Cached for 60 s (every Service page asks for it); writers call `forgetMemo("service:")`. */
+export const loadAttribution = () => memo("service:attribution", 60_000, loadAttributionUncached);
 
 async function loadAttributionUncached() {
   const projects = liveProjectsOf(

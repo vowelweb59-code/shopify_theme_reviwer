@@ -66,7 +66,7 @@ Tests: Vitest, pure rules beside their code (`*.test.ts`, ~1,300 tests); Mongo i
 - **Render sleeping**: all background jobs run only while the instance is awake (free instances sleep after ~15 min). An external monitor
   pinging public `GET /api/health` every 5 to 10 minutes keeps it awake (set up by the owner, UptimeRobot).
 - Boot warnings, not fatal on purpose: `SESSION_SECRET` missing or short (making it fatal took the site down, log 89), `TRUSTED_PROXY_HOPS`.
-- Speed: `lib/cache/memo.ts` (globalThis Map, 20 to 30 s) caches the heavy Service reads; every audited write and `runFollowUps` drop them.
+- Speed: `lib/cache/memo.ts` (globalThis Map, 60 s for the Service reads and the themes list) caches the heavy Service reads; every audited write and `runFollowUps` drop them.
   Slowest uncached reads: `GET /api/themes` (~1 s), `/api/available-features`, `/api/projects`.
 
 ### Scheduled jobs (all start in `instrumentation.ts`, only while awake, Mongo lease where noted)

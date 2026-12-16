@@ -24,7 +24,7 @@ export function isNotStartedProject(status: string, history: Array<{ toStatus: s
 }
 
 /** What the Revenue tab compares: the imported sheet rows, the app's clients and the reported minutes per project and month. */
-export const loadRevenueInput = () => memo("service:revenue-input", 30_000, loadRevenueInputUncached);
+export const loadRevenueInput = () => memo("service:revenue-input", 60_000, loadRevenueInputUncached);
 
 async function loadRevenueInputUncached(): Promise<{ taken: SheetRow[]; clients: AppClient[]; projects: RevProject[]; hours: ProjectHours[] }> {
   // Every project of the app (owner, 2026-11-21: the count must match the Projects tab), with the profile that tells which project a sheet row is for.

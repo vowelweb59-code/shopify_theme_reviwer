@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { forgetMemo, memo } from "@/lib/cache/memo";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Theme } from "@/models/theme";
 import { Project } from "@/models/project";
@@ -24,9 +25,15 @@ import type { EnhancementDetectionRecord } from "@/lib/audit/enhancementReport";
 // Themes the owner closed that have no build project to mark Rejected (Silver: rejected, project closed, 2026-12-03).
 const CLOSED_THEMES = ["silver"];
 
+// The list is the slowest theme-side read (each theme derives its checks and scoreboard), so it is kept for 60 s per variant and dropped
+// when a theme is created or a version uploaded (POST). A finished audit shows within the minute.
 export async function GET(request: Request) {
   await connectToDatabase();
+  const unreleasedKey = new URL(request.url).searchParams.get("unreleased") === "1" ? "1" : "0";
+  return NextResponse.json(await memo(`themes:list:${unreleasedKey}`, 60_000, () => loadThemeRows(request)));
+}
 
+async function loadThemeRows(request: Request) {
   // Only themes live on the Theme Store. A theme whose status isn't known yet (never synced) is still shown; if any is
   // unknown, decide it now from the catalog the daily read already stored.
   if (await Theme.exists({ themeStoreLive: null })) await syncThemesFromCatalog().catch(() => undefined);
@@ -109,7 +116,7 @@ export async function GET(request: Request) {
     })
   );
 
-  return NextResponse.json({ themes: rows });
+  return { themes: rows };
 }
 
 /**
@@ -151,10 +158,12 @@ export async function POST(request: Request) {
     }
   }
 
+  forgetMemo("themes:");
   const result = await uploadThemeVersion(theme._id, file);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
 
+  forgetMemo("themes:");
   return NextResponse.json({ theme, themeVersion: result.themeVersion, themeZip: result.themeZip, reusedZip: result.reusedZip }, { status: 201 });
 }
