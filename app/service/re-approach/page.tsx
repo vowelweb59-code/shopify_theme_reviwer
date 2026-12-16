@@ -98,8 +98,22 @@ export default async function ReApproachPage({ searchParams }: { searchParams: P
   }
   const all = [...groups.values()];
   // The same person can be a separate client record on another Upwork profile: a running project under any record of that name rules them out.
-  const activeNames = new Set(all.filter((g) => g.hasOpenProject).map((g) => normalizeName(g.name)));
-  for (const g of all) if (activeNames.has(normalizeName(g.name))) g.hasOpenProject = true;
+  // A running project whose own name starts with the client's name ("Andrew Johnson – Hasan" for client "Andrew Johnson") counts too, even when
+  // that project sits under a differently named client record.
+  const openNames = new Set<string>([
+    ...all.filter((g) => g.hasOpenProject).map((g) => normalizeName(g.name)),
+    ...rows.filter((p) => !DEAD.has(p.status)).map((p) => normalizeName(p.name)),
+  ]);
+  for (const g of all) {
+    const n = normalizeName(g.name);
+    if (!n || g.hasOpenProject) continue;
+    for (const o of openNames) {
+      if (o === n || o.startsWith(`${n} `)) {
+        g.hasOpenProject = true;
+        break;
+      }
+    }
+  }
   const ranked = rankProspects(
     all.filter((g) => !blocked.has(g.key)),
     today
