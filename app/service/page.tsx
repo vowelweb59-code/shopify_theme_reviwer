@@ -7,8 +7,8 @@ import { entriesFor, senderNames } from "@/lib/service/api/hours";
 import { canonicalBa } from "@/lib/service/ba-members";
 import { canonicalBd } from "@/lib/service/bd-members";
 import { dmMatch } from "@/lib/service/dm-members";
-import { loadAllTimeEntries } from "@/lib/service/hours/all-time";
-import { expandAllocations, loadAttribution, projectOf } from "@/lib/service/hours/attribution";
+import { loadOverviewAggregates } from "@/lib/service/overview/aggregates";
+import { loadAttribution, projectOf } from "@/lib/service/hours/attribution";
 import { STANDARD_RATE_CENTS, workableMinutes } from "@/lib/service/hours/fixed-budget";
 import { limitForPeriod, type LimitStep } from "@/lib/service/hours/limit-history";
 import { istDate } from "@/lib/service/import/text";
@@ -240,49 +240,18 @@ export default async function ServiceOverviewPage({
   const countsFor = (sender: string) => !teamOnly || dmMatch(names.get(sender)) !== null;
   // Closed projects: what we took from the client, from all reported hours.
   const showMoney = status.id === "closed";
-  const minutes = new Map<string, number>();
-  // Digital Marketing members involved in a project (owner, 2026-11-20): everyone on the team who ever reported hours on it (most hours
-  // first), then team members listed on the project's people without any report. Always from all-time hours, whatever the period.
-  const dmHours = new Map<string, Map<string, number>>();
-  const lastAnyDay = new Map<string, string>();
-  const firstAnyDay = new Map<string, string>();
-  // Every report day per project (anyone's, and the team's), so a past period can be judged as it stood on its last day.
-  const daysAny = new Map<string, string[]>();
-  const daysDm = new Map<string, string[]>();
-  const lastDmDay = new Map<string, string>();
-  const lastDmReport = new Map<string, string>();
+  // All-time figures per project (hours, report days, the team's hours): worked out once a minute, see lib/service/overview/aggregates.ts.
+  // The maps are shared, so the ones this page changes (last report days, for a past period) are copied.
+  const agg = await loadOverviewAggregates(istDate(new Date()), names);
+  const minutes = teamOnly ? agg.minutesTeam : agg.minutesAll;
+  const dmHours = agg.dmHours;
+  const lastAnyDay = new Map(agg.lastAnyDay);
+  const firstAnyDay = agg.firstAnyDay;
+  const daysAny = agg.daysAny;
+  const daysDm = agg.daysDm;
+  const lastDmDay = new Map(agg.lastDmDay);
   // Owner, 2026-11-25: people who left or went quiet stay in the DM team column (hiding them made projects they worked on look unstaffed).
   const dmActive = (name: string) => dmMatch(name) !== null;
-  // All-time hours are needed for Closed (money), for fixed-price projects (hours used against the workable total) and for the team column.
-  {
-    const entries = await loadAllTimeEntries();
-    // A team member with no report anywhere in the last 2 months is left out of the DM team column (owner, 2026-11-20). Dates after
-    // today are typing errors and do not count as a report.
-    for (const e of entries) {
-      const key = dmMatch(names.get(e.senderExternalId));
-      const d = e.entryDate.toISOString().slice(0, 10);
-      if (key && d <= today && d > (lastDmReport.get(key) ?? "")) lastDmReport.set(key, d);
-    }
-    for (const e of expandAllocations(entries)) {
-      const pid = projectOf(e, att.owner);
-      if (!pid) continue;
-      const who_ = names.get(e.senderExternalId);
-      const day_ = e.entryDate.toISOString().slice(0, 10);
-      if (day_ <= today) {
-        if (day_ > (lastAnyDay.get(pid) ?? "")) lastAnyDay.set(pid, day_);
-        if (day_ < (firstAnyDay.get(pid) ?? "9999")) firstAnyDay.set(pid, day_);
-        daysAny.set(pid, [...(daysAny.get(pid) ?? []), day_]);
-        if (dmMatch(who_) !== null) daysDm.set(pid, [...(daysDm.get(pid) ?? []), day_]);
-        if (dmMatch(who_) !== null && day_ > (lastDmDay.get(pid) ?? "")) lastDmDay.set(pid, day_);
-      }
-      if (dmMatch(who_) !== null && who_) {
-        const m = dmHours.get(pid) ?? new Map<string, number>();
-        m.set(who_, (m.get(who_) ?? 0) + e.minutes);
-        dmHours.set(pid, m);
-      }
-      if (countsFor(e.senderExternalId)) minutes.set(pid, (minutes.get(pid) ?? 0) + e.minutes);
-    }
-  }
   // Moved to another department (owner, 2026-11-20): a project other teams still report on but nobody from the team has reported on for
   // 30 days (the gestation period) leaves Active / On hold for the On hold tab's "Moved to another department" group. Only the overview
   // moves it: the project's own status is unchanged. Dates after today are typing errors and were ignored above.
