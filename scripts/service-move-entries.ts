@@ -7,7 +7,9 @@ import { ServiceTimeEntry } from "@/models/service-time-entry";
 // Moves the hours of one project onto another project of the same client from a date on (first case, 2026-11-17: "Andrew Johnson" got a
 // second project for new work, but the auto-placement put the November hours on the old, completed one because both use the same Upwork
 // profile). Only plain entries (not split ones), not rejected, dated on or after --since. A dry run unless --apply (the owner runs it):
-//   npx tsx --env-file=.env.production.local scripts/service-move-entries.ts --from "<Project>" --to "<Project>" --since YYYY-MM-DD [--apply]
+//   npx tsx --env-file=.env.production.local scripts/service-move-entries.ts --from "<Project>" --to "<Project>" --since YYYY-MM-DD [--sender "Prashik,Manthan"] [--apply]
+// --sender (2026-12-21): only entries posted by senders whose name contains one of the comma-separated parts (second case: Andrew Johnson,
+// Ashfaque profile hours sat on the Hasan project).
 const argv = process.argv.slice(2);
 const apply = argv.includes("--apply");
 const flag = (n: string) => {
@@ -26,7 +28,7 @@ async function main() {
     to = flag("to"),
     since = flag("since");
   if (!from || !to || !since || !/^\d{4}-\d{2}-\d{2}$/.test(since))
-    throw new Error('Usage: service-move-entries.ts --from "<Project>" --to "<Project>" --since YYYY-MM-DD [--apply]');
+    throw new Error('Usage: service-move-entries.ts --from "<Project>" --to "<Project>" --since YYYY-MM-DD [--sender "A,B"] [--apply]');
   await connectToDatabase();
   const a = await one(from),
     b = await one(to);
@@ -37,9 +39,14 @@ async function main() {
       s.displayName,
     ])
   );
-  const rows = await ServiceTimeEntry.find({ projectId: a._id, state: { $ne: "REJECTED" }, entryDate: { $gte: new Date(`${since}T00:00:00Z`) } })
+  const parts = (flag("sender") ?? "")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+  const all = await ServiceTimeEntry.find({ projectId: a._id, state: { $ne: "REJECTED" }, entryDate: { $gte: new Date(`${since}T00:00:00Z`) } })
     .select("minutes entryDate senderExternalId")
     .lean<Array<{ _id: string; minutes: number; entryDate: Date; senderExternalId: string }>>();
+  const rows = parts.length ? all.filter((r) => parts.some((x) => (names.get(r.senderExternalId) ?? "").toLowerCase().includes(x))) : all;
   console.log(
     `${apply ? "APPLYING" : "Dry run"}: ${rows.length} entries (${(rows.reduce((n, r) => n + r.minutes, 0) / 60).toFixed(1)} h) from "${a.name}" to "${b.name}"`
   );
