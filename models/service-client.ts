@@ -13,6 +13,8 @@ const serviceClientSchema = new Schema(
     // Several projects: an entry naming no project is shared equally across the projects with hours in the 14 days before it.
     splitUnclear: { type: Boolean, default: false },
     // Approach again page: a client we must not contact for new work (even with a 5-star review). Managed on that page.
+    // The client's website(s) found in Chat (scripts/fill-client-websites.ts), at most 3; shown as links beside the name on the overview.
+    websites: { type: [String], default: () => [] },
     doNotApproach: { type: Boolean, default: false },
     doNotApproachNote: { type: String, default: "" },
   },

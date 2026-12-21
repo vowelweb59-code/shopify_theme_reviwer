@@ -15,6 +15,7 @@ import { istDate } from "@/lib/service/import/text";
 import { weekOf } from "@/lib/service/import/week";
 import { fmtLongDay, fmtMinutes, fmtUsd, shiftWeek, weekLabel } from "@/lib/service/ui/format";
 import type { ServiceProjectStatus } from "@/models/service-shared";
+import { ServiceClient } from "@/models/service-client";
 import { ServiceProject } from "@/models/service-project";
 import { ServiceUpworkProfile } from "@/models/service-upwork";
 import { ServiceUser } from "@/models/service-user";
@@ -216,7 +217,7 @@ export default async function ServiceOverviewPage({
   // Projects going in the incorrect direction (owner, 2026-11-28), marked in red in the Active and On hold views.
   const health = await loadProjectHealth();
   const showHealth = status.id === "active" || status.id === "on_hold";
-  const [allRows, profiles, att, names, users] = await Promise.all([
+  const [allRows, profiles, att, names, users, siteRows] = await Promise.all([
     ServiceProject.find()
       .select("name clientId status reviewRating contract upworkProfileId people assignments deptOverride history")
       .sort({ name: 1 })
@@ -225,7 +226,11 @@ export default async function ServiceOverviewPage({
     loadAttribution(),
     senderNames(),
     ServiceUser.find().select("displayName").lean<Array<{ _id: string; displayName: string }>>(),
+    ServiceClient.find({ "websites.0": { $exists: true } })
+      .select("websites")
+      .lean<Array<{ _id: string; websites: string[] }>>(),
   ]);
+  const clientSites = new Map(siteRows.map((c) => [c._id, c.websites]));
   const userName = new Map(users.map((u) => [u._id, u.displayName]));
   const profileName = new Map(profiles.map((x) => [x._id, x.name]));
   const who = (p: Row, role: string) =>
@@ -646,6 +651,18 @@ export default async function ServiceOverviewPage({
                     <Link href={projectHref(p._id, here)} className="font-medium text-zinc-900 hover:text-primary hover:underline dark:text-zinc-100">
                       {p.name}
                     </Link>
+                    {(p.clientId ? clientSites.get(p.clientId) : undefined)?.map((url, i, all) => (
+                      <a
+                        key={url}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={url}
+                        className="ml-1.5 text-xs font-medium text-primary hover:underline"
+                      >
+                        {all.length > 1 ? `🔗${i + 1}` : "🔗 Link"}
+                      </a>
+                    ))}
                     {showHealth && health.get(p._id)?.red && (
                       <span
                         className="ml-2 rounded-full bg-status-fail-bg px-2 py-0.5 text-[11px] font-semibold text-status-fail-text"

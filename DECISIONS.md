@@ -119,6 +119,7 @@ Models: `models/service-*.ts` (`_id` = UUID string; project embeds `contract`, `
 - **TIMER ON / OFF messages are a fallback** (log 79, 118): their pairs count only on a day the same person wrote no report for that client,
   and not when that person posted a report for that client later that IST day (even with a mistyped date). Open ON, OFF with no ON, or an
   interval over 8h30 count nothing. Messages are still stored (re-reads need them); `stale-timers.ts` deletes timer entries the plan does not contain.
+- **Report parser fix 2026-12-21** (`manual-report.ts`): "Client/project:" (and "Client or project:") is read as the client line, and a Client line arriving after a block that already has a timer but no client closes that block instead of adding its hours to the next client (Aditya's 18 Dec report put Crawlhunt's 8:30 on Richard Mintz, 12h30 instead of 4h). Not deployed; the 15-minute sync re-reads this and last month after deploy, older months need `service-reread-stored.ts --from=YYYY-MM`.
 - Duplicates and resent reports stay rejected; entries a person approved or rejected survive re-imports. Week starts Monday, cutoff Monday 17:30 IST.
 - **Digital Marketing filter** (`dm-filter.ts`): team members' reports count; an outsider's report counts when it names a client the team has a
   project with (placed on the one project, or by the placement rules); otherwise it is dropped and not stored. `NOT_DM_CLIENTS` lists clients
@@ -154,6 +155,7 @@ Models: `models/service-*.ts` (`_id` = UUID string; project embeds `contract`, `
   every table sorted by money for the selected period (hours x rate). **On hold groups**: No activity (30 calendar days), Waiting for client, Moved to
   another department (others reported in 30 days, no team report), Team reported. **Month view shows "Taken" from the sales sheet** next to what hours
   were worth (log 113); a week shows none. Closed view: all-time hours and Taken, closing review.
+- **Client websites** (owner 2026-12-18): `ServiceClient.websites` (max 3) shown as small links beside the project name on the overview ("🔗 Link", or 🔗1 🔗2 🔗3 when several; no extra column). Filled by `scripts/fill-client-websites.ts` (dry run, then `--apply`; skips clients that already have sites, `--overwrite` to redo) from URLs in the stored TIMER STATUS messages, noise hosts dropped (`import/client-websites.ts`). Model changed: restart dev server. Not run on live data yet; project-space messages are not read.
 - Project page: metric cards, hours card (Week | Month, day bars you can click to see who worked), one team-hours table, manual hours card, Settings tab
   (contract, status, where it sits). "← Projects" keeps the list's filters (`?back=`).
 - Red flag "Going the wrong way" (`projects/health.ts`, thresholds confirmed): week > 10% over limit, fixed past workable hours, hours falling, no report
