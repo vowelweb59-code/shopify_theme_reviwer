@@ -27,14 +27,16 @@ async function one(name: string, id?: string) {
 }
 
 async function main() {
-  const from = flag("from"),
-    to = flag("to"),
+  const fromId = flag("from-id"),
+    toId = flag("to-id");
+  const from = flag("from") ?? (fromId ? "(by id)" : undefined),
+    to = flag("to") ?? (toId ? "(by id)" : undefined),
     since = flag("since");
   if (!from || !to || !since || !/^\d{4}-\d{2}-\d{2}$/.test(since))
     throw new Error('Usage: service-move-entries.ts --from "<Project>" --to "<Project>" --since YYYY-MM-DD [--sender "A,B"] [--apply]');
   await connectToDatabase();
-  const a = await one(from, flag("from-id")),
-    b = await one(to, flag("to-id"));
+  const a = await one(from, fromId),
+    b = await one(to, toId);
   if (a.clientId !== b.clientId) throw new Error("The two projects belong to different clients; refusing.");
   const names = new Map(
     (await ServiceChatSender.find().select("externalId displayName").lean<Array<{ externalId: string; displayName: string }>>()).map((s) => [
