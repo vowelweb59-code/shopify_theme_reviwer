@@ -93,6 +93,10 @@ export interface ImportPlan {
 const DAY_MS = 86_400_000;
 /** A timer interval longer than this was left running, not worked (the older timer rule): it is not counted. */
 const MAX_TIMER_FALLBACK_MINUTES = 8.5 * 60;
+const IST_MS = 330 * 60_000;
+// Owner, 2026-12-21 (Trishul): a second report for a client and day that the same person already reported ON that day, posted more than this long
+// after the day ended, is the next day's work with the date left unchanged: it takes the day it was posted.
+const LATE_SECOND_REPORT_HOURS = 12;
 const IMPOSSIBLE_GAP_DAYS = 31; // a written date further than this from the posting day is a typo
 const OLD_DAYS = 183;
 // about six months: too old for a person to check
@@ -226,6 +230,28 @@ export function planImport(input: PlanInput): ImportPlan {
         manual.push({ e, key: `${m.senderExternalId}|${clientId ?? normalizeName(r.client ?? "")}|${date}`, postedAt });
       });
     }
+  }
+
+  // ---- 1b. a second report of a day, posted long after the day ended, is dated the day it was posted (owner, 2026-12-21). Only when the same
+  //          person already reported the same client on that day itself, so a genuine catch-up report for a day with no report is never moved. ----
+  const postedOnItsDay = new Map<string, Set<string>>();
+  for (const x of manual) {
+    if (istDate(x.postedAt) === x.e.entryDate) {
+      const k = x.key;
+      postedOnItsDay.set(k, (postedOnItsDay.get(k) ?? new Set()).add(`${x.e.spaceExternalId}|${x.e.messageExternalId}`));
+    }
+  }
+  for (const x of manual) {
+    const here = postedOnItsDay.get(x.key);
+    if (!here || here.has(`${x.e.spaceExternalId}|${x.e.messageExternalId}`)) continue; // no earlier same-day report, or this is that report
+    const dayEnds = Date.parse(`${x.e.entryDate}T00:00:00Z`) + DAY_MS - IST_MS;
+    if (x.postedAt.getTime() - dayEnds < LATE_SECOND_REPORT_HOURS * 3_600_000) continue;
+    const from = x.e.entryDate;
+    const posted = istDate(x.postedAt);
+    x.e.entryDate = posted;
+    x.e.notes.push(`DATE_MOVED_TO_POST_DAY_FROM_${from}`);
+    x.e.isLate = isLateReport(posted, x.postedAt);
+    x.key = `${x.key.slice(0, x.key.lastIndexOf("|"))}|${posted}`;
   }
 
   // ---- 2. timer ON / OFF messages: not counted (owner, 2026-11-21: the reports are the only source of hours) ----

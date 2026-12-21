@@ -255,3 +255,31 @@ describe("month plan", () => {
     expect(plan(master(...msgs))).toEqual(plan(master(...msgs)));
   });
 });
+
+describe("a late second report of a day takes the day it was posted (2026-12-21)", () => {
+  const body = (date: string, hrs: string, memo: string) => `Date: ${date}\n\nClient: Acme Co | Sam\nMemo: ${memo}\nOFF-Timer: ${hrs} hrs`;
+  const run = (...ms: RawChatMessage[]) => plan(master(...ms)).entries.filter((e) => e.source === "MANUAL_REPORT");
+
+  it("moves it when the same person already reported that client on that day", () => {
+    const out = run(
+      m("u1", "2026-10-02T21:56", body("02/10/2026", "01:50", "first report of the day")),
+      m("u1", "2026-10-03T13:45", body("02/10/2026", "00:30", "next day work"))
+    );
+    expect(out.map((e) => [e.entryDate, e.minutes])).toEqual([
+      ["2026-10-02", 110],
+      ["2026-10-03", 30],
+    ]);
+    expect(out[1]!.notes).toContain("DATE_MOVED_TO_POST_DAY_FROM_2026-10-02");
+  });
+  it("keeps a second report posted soon after midnight (before 12:00 the next day)", () => {
+    const out = run(
+      m("u1", "2026-10-02T21:56", body("02/10/2026", "01:50", "first report of the day")),
+      m("u1", "2026-10-03T09:00", body("02/10/2026", "00:30", "late addition"))
+    );
+    expect(out.map((e) => e.entryDate)).toEqual(["2026-10-02", "2026-10-02"]);
+  });
+  it("never moves a catch-up report for a day that has no report of its own", () => {
+    const out = run(m("u1", "2026-10-05T15:00", body("02/10/2026", "02:00", "friday catch-up")));
+    expect(out.map((e) => e.entryDate)).toEqual(["2026-10-02"]);
+  });
+});
