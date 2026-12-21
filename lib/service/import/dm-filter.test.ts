@@ -115,22 +115,22 @@ describe("filterPlanToDigitalMarketing", () => {
     expect(filterPlanToDigitalMarketing(p, [marketing]).messages.map((m) => m.externalId)).toEqual(["on", "off"]);
   });
 
-  it("drops an outsider's report that names another known profile of the client (Andrew Johnson: Ashfaque is not Digital Marketing)", () => {
+  it("drops an outsider's report for a listed other-team profile (Andrew Johnson: Ashfaque), and no other client's", () => {
     const hasan: DmProject = { ...marketing, id: "p-hasan", keywords: [], profileNames: ["Hasan"] };
-    const known = new Set(["hasan", "ashfaque"]);
-    const e = (who: string, raw: string, profile: string | null) => ({ ...entry("1", who, "andrew", raw), profile }) as PlannedEntry;
-    const run = (en: PlannedEntry) => filterPlanToDigitalMarketing(plan([msg("1", en.senderName)], [en]), [hasan], known).entries;
+    const e = (who: string, raw: string, profile: string | null, clientId = "andrew") => ({ ...entry("1", who, clientId, raw), profile }) as PlannedEntry;
+    const run = (en: PlannedEntry, projects = [hasan]) => filterPlanToDigitalMarketing(plan([msg("1", en.senderName)], [en]), projects).entries;
     expect(run(e("Prashik S", "Andrew Johnson | Ashfaque", "Ashfaque"))).toHaveLength(0);
     expect(run(e("Prashik S", "Andrew Johnson | Hasan", "Hasan"))).toHaveLength(1);
-    expect(run(e("Prashik S", "Andrew Johnson | Adnan", "Adnan"))).toHaveLength(1); // unknown profile text: kept as before
+    expect(run(e("Prashik S", "Andrew Johnson | Adnan", "Adnan"))).toHaveLength(1);
     expect(run(e("Prashik S", "Andrew Johnson", null))).toHaveLength(1);
+    const other: DmProject = { ...marketing, id: "p-sal", clientId: "sal", clientNames: ["Sal Joya"], keywords: [], profileNames: ["Farida"] };
+    expect(run(e("Manthan G", "Sal Joya | Direct (AmpmFlorist)", "Direct", "sal"), [other])).toHaveLength(1);
   });
-
   it("places an outsider's report on the project whose Upwork profile it names, even when she is listed on another project (Pramesh Baskota)", () => {
     const old: DmProject = { ...marketing, id: "p-old", keywords: [], teamNames: ["Shumaila Anjum"], profileNames: ["Ashfaque"] };
     const live: DmProject = { ...marketing, id: "p-live", keywords: [], teamNames: [], profileNames: ["Sapana"] };
     const e = { ...entry("1", "Shumaila Anjum", "andrew", "DM | Andrew Johnson | Sapana - 15 hours"), profile: "Sapana" } as PlannedEntry;
-    const out = filterPlanToDigitalMarketing(plan([msg("1", "Shumaila Anjum")], [e]), [old, live], new Set(["ashfaque", "sapana"]));
+    const out = filterPlanToDigitalMarketing(plan([msg("1", "Shumaila Anjum")], [e]), [old, live]);
     expect(out.entries[0]!.projectId).toBe("p-live");
   });
 });

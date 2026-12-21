@@ -6,7 +6,6 @@ import { ServiceClient } from "@/models/service-client";
 import { ServiceProject } from "@/models/service-project";
 import { ServiceUpworkProfile } from "@/models/service-upwork";
 import { ServiceUser } from "@/models/service-user";
-import { normalizeName } from "./text";
 
 export async function loadDmProjects(): Promise<DmProject[]> {
   const [projects, clients, users, senders, profiles] = await Promise.all([
@@ -44,15 +43,4 @@ export async function loadDmProjects(): Promise<DmProject[]> {
       ...p.assignments.flatMap((a) => [userName.get(a.userId), ...(sendersOfUser.get(a.userId) ?? [])]),
     ].filter((n): n is string => !!n),
   }));
-}
-
-/** Every known Upwork profile name and alias, normalised: lets the DM filter tell "another profile of this client" from unreadable text. */
-export async function loadKnownProfileNames(): Promise<Set<string>> {
-  const rows = await ServiceUpworkProfile.find().select("name aliases").lean<Array<{ name: string; aliases: string[] }>>();
-  return new Set(
-    rows
-      .flatMap((r) => [r.name, ...r.aliases])
-      .map(normalizeName)
-      .filter(Boolean)
-  );
 }

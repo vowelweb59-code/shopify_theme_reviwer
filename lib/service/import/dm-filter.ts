@@ -39,6 +39,13 @@ export const NOT_DM_CLIENTS: readonly RegExp[] = [
 ];
 export const isNotDmClient = (raw: string | null | undefined) => !!raw && NOT_DM_CLIENTS.some((re) => re.test(raw));
 
+/**
+ * Clients with a second project that is NOT Digital Marketing (so it is not in this app): an outsider's report naming one of these Upwork
+ * profiles for that client belongs to that project and is dropped (owner, 2026-12-21: Andrew Johnson, Ashfaque profile; the DM project is Hasan).
+ * An explicit list on purpose: a broader "any other known profile" rule also caught Sal Joya, Carol XO and Uzair Khan reports nobody had judged.
+ */
+export const OTHER_TEAM_PROFILES: ReadonlyArray<{ client: string; profiles: readonly string[] }> = [{ client: "Andrew Johnson", profiles: ["Ashfaque"] }];
+
 export interface DmProject {
   id: string;
   clientId: string;
@@ -94,8 +101,7 @@ function guessClientAmongTeam(e: Pick<PlannedEntry, "clientRaw" | "senderName">,
 /** `null` = drop; `{ projectId: null }` = keep, placement left to the normal rules; otherwise keep and write the project. `clientId` is set only when the client was identified here. */
 export function projectForOutsider(
   e: Pick<PlannedEntry, "clientId" | "clientRaw" | "senderName"> & { profile?: string | null },
-  byClient: ReadonlyMap<string, readonly DmProject[]>,
-  knownProfiles?: ReadonlySet<string>
+  byClient: ReadonlyMap<string, readonly DmProject[]>
 ): { projectId: string | null; clientId?: string } | null {
   let clientId = e.clientId;
   let guessed = false;
@@ -107,13 +113,12 @@ export function projectForOutsider(
   }
   const projects = byClient.get(clientId);
   if (!projects?.length) return null;
-  // Owner, 2026-12-21 (Andrew Johnson): the client's other project (Ashfaque profile) is not Digital Marketing, so it does not exist here and
-  // would look like a second report on the team's one project. An outsider's report naming a KNOWN Upwork profile that none of the team's
-  // projects of this client use belongs to that other project: dropped. An unknown or missing profile text keeps the entry as before.
-  if (knownProfiles && e.profile) {
-    const w = normalizeName(e.profile);
-    if (w && knownProfiles.has(w) && projects.every((p) => p.profileNames?.length && !p.profileNames.some((n) => normalizeName(n) === w))) return null;
-  }
+  // Owner, 2026-12-21 (Andrew Johnson): the client's other project is not Digital Marketing and does not exist here, so an outsider's report for it would
+  // look like a second report on the team's one project. Only the pairs listed in OTHER_TEAM_PROFILES are dropped; no other client is touched.
+  const writtenText = ` ${normalizeName(`${e.clientRaw ?? ""} ${e.profile ?? ""}`)} `;
+  const clientWords = new Set(projects.flatMap((p) => p.clientNames).map(normalizeName));
+  if (OTHER_TEAM_PROFILES.some((o) => clientWords.has(normalizeName(o.client)) && o.profiles.some((x) => writtenText.includes(` ${normalizeName(x)} `))))
+    return null;
   const candidates = projects.map((p) => {
     const own = new Set(p.clientNames.map(normalizeName));
     return { projectId: p.id, keywords: p.keywords.filter((k) => !own.has(normalizeName(k))) };
@@ -132,7 +137,7 @@ export function projectForOutsider(
   return { projectId: pool.length === 1 ? pool[0]!.id : null, ...extra };
 }
 
-export function filterPlanToDigitalMarketing(plan: ImportPlan, dmProjects: readonly DmProject[], knownProfiles?: ReadonlySet<string>): ImportPlan {
+export function filterPlanToDigitalMarketing(plan: ImportPlan, dmProjects: readonly DmProject[]): ImportPlan {
   const byClient = new Map<string, DmProject[]>();
   for (const p of dmProjects) byClient.set(p.clientId, [...(byClient.get(p.clientId) ?? []), p]);
 
@@ -143,7 +148,7 @@ export function filterPlanToDigitalMarketing(plan: ImportPlan, dmProjects: reado
       entries.push(e);
       continue;
     }
-    const placed = projectForOutsider(e, byClient, knownProfiles);
+    const placed = projectForOutsider(e, byClient);
     if (!placed) continue;
     let kept: PlannedEntry = placed.projectId ? { ...e, projectId: placed.projectId } : e;
     if (placed.clientId) {

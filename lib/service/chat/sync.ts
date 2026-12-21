@@ -7,7 +7,7 @@ import { persistPlan } from "../import/persist";
 import { planImport, type SpaceInput } from "../import/plan";
 import { loadClientRegistry } from "../import/rematch";
 import { filterPlanToDigitalMarketing } from "../import/dm-filter";
-import { loadDmProjects, loadKnownProfileNames } from "../import/dm-projects";
+import { loadDmProjects } from "../import/dm-projects";
 import { listServiceMessages, serviceChatSpace } from "./google";
 import { istMonth, istMonthWindow } from "./months";
 import { ServiceChatConnection } from "@/models/service-chat";
@@ -50,11 +50,7 @@ async function runServiceMonth(month: string, trigger: "manual" | "auto") {
     const messages = await listServiceMessages(await serviceRefreshToken(), space, istMonthWindow(month));
     const spaces: SpaceInput[] = [{ externalId: space, name: "Timer Status", type: "TIMER_STATUS", messages }];
     // Owner, 2026-11-16: keep the Digital Marketing people's hours plus anyone's hours on a project the team works on.
-    const plan = filterPlanToDigitalMarketing(
-      planImport({ month, spaces, clients: await loadClientRegistry() }),
-      await loadDmProjects(),
-      await loadKnownProfileNames()
-    );
+    const plan = filterPlanToDigitalMarketing(planImport({ month, spaces, clients: await loadClientRegistry() }), await loadDmProjects());
     const saved = await persistPlan(plan, spaces);
     const result = { month, fetched: messages.length, summary: plan.summary, saved };
     await ServiceChatConnection.updateOne(
