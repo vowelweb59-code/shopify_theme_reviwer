@@ -204,3 +204,27 @@ describe("client lines without a label, and a date written after the client", ()
     expect(e.memo).toContain("layout - spacing");
   });
 });
+
+describe("Client/project label and a block without a readable client line (2026-12-18)", () => {
+  const report = `Date: 18/12/2026
+Client/project: Crawlhunt
+Memo: Youtube shorts and video and hindi audio generation
+OFF Timer: 8:30 hrs
+
+----------------------------------------
+
+Client: DM | Richard Mintz | Hasan
+Memo: Check for automations as per client req
+OFF Timer: 4:00 hrs (background)`;
+  it("reads 'Client/project:' as the client line and keeps the two blocks apart", () => {
+    const r = parseManualReport(report);
+    expect(r.map((e) => [e.client, e.minutes])).toEqual([
+      ["Crawlhunt", 510],
+      ["DM | Richard Mintz | Hasan", 240],
+    ]);
+  });
+  it("never adds the first block's hours to the next client when the first client line is unreadable", () => {
+    const r = parseManualReport(report.replace("Client/project: Crawlhunt", "Customer: Crawlhunt"));
+    expect(r.find((e) => e.client?.includes("Richard Mintz"))?.minutes).toBe(240);
+  });
+});

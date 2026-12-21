@@ -21,7 +21,8 @@ export interface ManualEntry {
 const HEADER = /^\s*(?:daily\s*report|timer\s*report|work\s*update|date)\b(.*)$/i;
 const DATE_IN = /(\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2}))/;
 // Labels. "Project:" is read as the client line too (some reports name the project instead). Client and memo need a separator ("Client: x"); timer labels may omit it ("Off Timer 1:00 hr").
-const LABEL = /^\s*(client\s*name|project\s*name|client|project|memo|off\s*[-–—]?\s*timer|on\s*[-–—]?\s*timer|timer)\s*([-–—:]+)?\s*(.*)$/i;
+const LABEL =
+  /^\s*(client\s*name|project\s*name|client\s*(?:\/|or)\s*project|client|project|memo|off\s*[-–—]?\s*timer|on\s*[-–—]?\s*timer|timer)\s*([-–—:]+)?\s*(.*)$/i;
 // Lines made only of rule characters ("=====", "-----", "—-----") are decoration, not memo text.
 const DECORATION = /^[\s=\-–—_*~.]*$/;
 const MAX_PLAUSIBLE_MINUTES = 16 * 60;
@@ -108,7 +109,8 @@ export function parseManualReport(text: string): ManualEntry[] {
     const val = m[3].trim();
     lastKey = key;
     if (key === "client") {
-      if (cur.client) push();
+      // A block that already has its timer but no client line ("Client/project" was unreadable) must not swallow the next block's hours.
+      if (cur.client || cur.off !== undefined || cur.on !== undefined) push();
       // "| No Timer" only says nothing was timed; the hours come from the OFF line.
       cur.client = val.replace(/\s*\|\s*no\s*timer\s*$/i, "");
       cur.date = date;
