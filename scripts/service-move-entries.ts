@@ -17,8 +17,11 @@ const flag = (n: string) => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 
-async function one(name: string) {
-  const f = await ServiceProject.find({ name }).select("name clientId").lean<Array<{ _id: string; name: string; clientId: string | null }>>();
+async function one(name: string, id?: string) {
+  // --from-id / --to-id (2026-12-21): two projects can share a name (Pramesh Baskota, Ashfaque and Sapana profiles).
+  const f = await ServiceProject.find(id ? { _id: id } : { name })
+    .select("name clientId")
+    .lean<Array<{ _id: string; name: string; clientId: string | null }>>();
   if (f.length !== 1) throw new Error(`${f.length} projects are named "${name}"; need exactly one.`);
   return f[0];
 }
@@ -30,8 +33,8 @@ async function main() {
   if (!from || !to || !since || !/^\d{4}-\d{2}-\d{2}$/.test(since))
     throw new Error('Usage: service-move-entries.ts --from "<Project>" --to "<Project>" --since YYYY-MM-DD [--sender "A,B"] [--apply]');
   await connectToDatabase();
-  const a = await one(from),
-    b = await one(to);
+  const a = await one(from, flag("from-id")),
+    b = await one(to, flag("to-id"));
   if (a.clientId !== b.clientId) throw new Error("The two projects belong to different clients; refusing.");
   const names = new Map(
     (await ServiceChatSender.find().select("externalId displayName").lean<Array<{ externalId: string; displayName: string }>>()).map((s) => [

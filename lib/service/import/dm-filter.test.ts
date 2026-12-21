@@ -125,4 +125,12 @@ describe("filterPlanToDigitalMarketing", () => {
     expect(run(e("Prashik S", "Andrew Johnson | Adnan", "Adnan"))).toHaveLength(1); // unknown profile text: kept as before
     expect(run(e("Prashik S", "Andrew Johnson", null))).toHaveLength(1);
   });
+
+  it("places an outsider's report on the project whose Upwork profile it names, even when she is listed on another project (Pramesh Baskota)", () => {
+    const old: DmProject = { ...marketing, id: "p-old", keywords: [], teamNames: ["Shumaila Anjum"], profileNames: ["Ashfaque"] };
+    const live: DmProject = { ...marketing, id: "p-live", keywords: [], teamNames: [], profileNames: ["Sapana"] };
+    const e = { ...entry("1", "Shumaila Anjum", "andrew", "DM | Andrew Johnson | Sapana - 15 hours"), profile: "Sapana" } as PlannedEntry;
+    const out = filterPlanToDigitalMarketing(plan([msg("1", "Shumaila Anjum")], [e]), [old, live], new Set(["ashfaque", "sapana"]));
+    expect(out.entries[0]!.projectId).toBe("p-live");
+  });
 });

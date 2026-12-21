@@ -121,6 +121,11 @@ export function projectForOutsider(
   const extra = guessed ? { clientId } : {};
   const byKeyword = pickProjectByKeywords(e.clientRaw, candidates);
   if (byKeyword) return { projectId: byKeyword, ...extra };
+  // The Upwork profile written in the report (owner, 2026-12-21, Pramesh Baskota: "Sapana" was written, but the poster was only on the completed
+  // Ashfaque project, so her hours went there): when exactly one of the client's projects uses a profile named in the report, that is the project.
+  const written = ` ${normalizeName(`${e.clientRaw ?? ""} ${e.profile ?? ""}`)} `;
+  const byProfile = projects.filter((p) => p.profileNames?.some((n) => normalizeName(n) && written.includes(` ${normalizeName(n)} `)));
+  if (byProfile.length === 1) return { projectId: byProfile[0]!.id, ...extra };
   // The projects the poster is on, else all of the client's team projects (owner, 2026-11-21: every member's hours count).
   const onTeam = projects.filter((p) => p.teamNames.some((n) => samePerson(e.senderName, n)));
   const pool = onTeam.length ? onTeam : projects;
