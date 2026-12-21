@@ -47,6 +47,8 @@ export interface DmProject {
   keywords: readonly string[];
   /** Names of the people on the project (BA/BD/executive, assigned users, linked Chat senders). */
   teamNames: readonly string[];
+  /** Name and aliases of the project's Upwork profile (empty when none is set): see the profile rule in `projectForOutsider`. */
+  profileNames?: readonly string[];
 }
 
 /** Same name rule as the rest of the import: the whole name, or a one-word name against the first word. */
@@ -91,8 +93,9 @@ function guessClientAmongTeam(e: Pick<PlannedEntry, "clientRaw" | "senderName">,
 
 /** `null` = drop; `{ projectId: null }` = keep, placement left to the normal rules; otherwise keep and write the project. `clientId` is set only when the client was identified here. */
 export function projectForOutsider(
-  e: Pick<PlannedEntry, "clientId" | "clientRaw" | "senderName">,
-  byClient: ReadonlyMap<string, readonly DmProject[]>
+  e: Pick<PlannedEntry, "clientId" | "clientRaw" | "senderName"> & { profile?: string | null },
+  byClient: ReadonlyMap<string, readonly DmProject[]>,
+  knownProfiles?: ReadonlySet<string>
 ): { projectId: string | null; clientId?: string } | null {
   let clientId = e.clientId;
   let guessed = false;
@@ -104,6 +107,13 @@ export function projectForOutsider(
   }
   const projects = byClient.get(clientId);
   if (!projects?.length) return null;
+  // Owner, 2026-12-21 (Andrew Johnson): the client's other project (Ashfaque profile) is not Digital Marketing, so it does not exist here and
+  // would look like a second report on the team's one project. An outsider's report naming a KNOWN Upwork profile that none of the team's
+  // projects of this client use belongs to that other project: dropped. An unknown or missing profile text keeps the entry as before.
+  if (knownProfiles && e.profile) {
+    const w = normalizeName(e.profile);
+    if (w && knownProfiles.has(w) && projects.every((p) => p.profileNames?.length && !p.profileNames.some((n) => normalizeName(n) === w))) return null;
+  }
   const candidates = projects.map((p) => {
     const own = new Set(p.clientNames.map(normalizeName));
     return { projectId: p.id, keywords: p.keywords.filter((k) => !own.has(normalizeName(k))) };
@@ -117,7 +127,7 @@ export function projectForOutsider(
   return { projectId: pool.length === 1 ? pool[0]!.id : null, ...extra };
 }
 
-export function filterPlanToDigitalMarketing(plan: ImportPlan, dmProjects: readonly DmProject[]): ImportPlan {
+export function filterPlanToDigitalMarketing(plan: ImportPlan, dmProjects: readonly DmProject[], knownProfiles?: ReadonlySet<string>): ImportPlan {
   const byClient = new Map<string, DmProject[]>();
   for (const p of dmProjects) byClient.set(p.clientId, [...(byClient.get(p.clientId) ?? []), p]);
 
@@ -128,7 +138,7 @@ export function filterPlanToDigitalMarketing(plan: ImportPlan, dmProjects: reado
       entries.push(e);
       continue;
     }
-    const placed = projectForOutsider(e, byClient);
+    const placed = projectForOutsider(e, byClient, knownProfiles);
     if (!placed) continue;
     let kept: PlannedEntry = placed.projectId ? { ...e, projectId: placed.projectId } : e;
     if (placed.clientId) {

@@ -114,4 +114,15 @@ describe("filterPlanToDigitalMarketing", () => {
     const p = plan([msg("on", "Ravi Kumar"), msg("off", "Ravi Kumar")], [entry("off", "Ravi Kumar", "andrew", "Andrew Johnson", "on")]);
     expect(filterPlanToDigitalMarketing(p, [marketing]).messages.map((m) => m.externalId)).toEqual(["on", "off"]);
   });
+
+  it("drops an outsider's report that names another known profile of the client (Andrew Johnson: Ashfaque is not Digital Marketing)", () => {
+    const hasan: DmProject = { ...marketing, id: "p-hasan", keywords: [], profileNames: ["Hasan"] };
+    const known = new Set(["hasan", "ashfaque"]);
+    const e = (who: string, raw: string, profile: string | null) => ({ ...entry("1", who, "andrew", raw), profile }) as PlannedEntry;
+    const run = (en: PlannedEntry) => filterPlanToDigitalMarketing(plan([msg("1", en.senderName)], [en]), [hasan], known).entries;
+    expect(run(e("Prashik S", "Andrew Johnson | Ashfaque", "Ashfaque"))).toHaveLength(0);
+    expect(run(e("Prashik S", "Andrew Johnson | Hasan", "Hasan"))).toHaveLength(1);
+    expect(run(e("Prashik S", "Andrew Johnson | Adnan", "Adnan"))).toHaveLength(1); // unknown profile text: kept as before
+    expect(run(e("Prashik S", "Andrew Johnson", null))).toHaveLength(1);
+  });
 });

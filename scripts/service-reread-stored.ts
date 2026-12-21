@@ -1,7 +1,7 @@
 import { connectToDatabase } from "@/lib/db/connect";
 import { persistPlan, runFollowUps } from "@/lib/service/import/persist";
 import { filterPlanToDigitalMarketing } from "@/lib/service/import/dm-filter";
-import { loadDmProjects } from "@/lib/service/import/dm-projects";
+import { loadDmProjects, loadKnownProfileNames } from "@/lib/service/import/dm-projects";
 import { planImport, type SpaceInput } from "@/lib/service/import/plan";
 import { loadClientRegistry } from "@/lib/service/import/rematch";
 import { istMonthWindow } from "@/lib/service/chat/months";
@@ -42,6 +42,7 @@ async function main() {
   console.log("Before:", await totals());
   const clients = await loadClientRegistry();
   const dmProjects = await loadDmProjects();
+  const knownProfiles = await loadKnownProfileNames();
   for (const month of months) {
     const { from: start, to } = istMonthWindow(month);
     const stored = await ServiceChatMessage.find({ spaceId: space._id, postedAt: { $gte: start, $lt: to } })
@@ -61,7 +62,7 @@ async function main() {
         })),
       },
     ];
-    const plan = filterPlanToDigitalMarketing(planImport({ month, spaces, clients }), dmProjects);
+    const plan = filterPlanToDigitalMarketing(planImport({ month, spaces, clients }), dmProjects, knownProfiles);
     if (!apply) {
       console.log(`  ${month}: ${stored.length} messages -> ${plan.entries.length} planned entries`);
       continue;
