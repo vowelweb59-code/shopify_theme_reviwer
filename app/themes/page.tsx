@@ -363,8 +363,8 @@ export default function ThemesPage() {
           <div>
             <h2 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">Compare Themes</h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Each theme&apos;s latest audit: coverage and speed scores first (click a heading to sort), then every feature in the catalog, read from the
-              theme&apos;s code, its live demo stores and its Theme Store listing. Hover a score or a check for the detail.
+              Every feature in the catalog per theme, read from the theme&apos;s code, its live demo stores and its Theme Store listing. Hover a check for the
+              detail.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-700 ring-1 ring-emerald-500/30 dark:text-emerald-300">
