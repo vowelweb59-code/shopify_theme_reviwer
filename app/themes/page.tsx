@@ -10,7 +10,7 @@ import { EmptyState } from "@/app/_components/ui/EmptyState";
 import { AddThemeModal } from "./_components/AddThemeModal";
 import { FeatureMatrixTable } from "./_components/FeatureMatrixTable";
 import { FeatureSuggestions } from "./_components/FeatureSuggestions";
-import { NotLiveSection, RejectedSection, type OtherThemeRow } from "./_components/OtherThemeSections";
+import { NotLiveSection, type OtherThemeRow } from "./_components/OtherThemeSections";
 import { AuthorHeader, HealthCell, ResultsCell, healthPercent, type CheckTotals } from "./_components/themeCells";
 import type { Lifecycle } from "@/lib/themes/lifecycle";
 import type { ScoreCard } from "@/lib/themes/computeScoreboard";
@@ -105,7 +105,7 @@ export default function ThemesPage() {
     load();
   }, []);
 
-  // Themes on the Theme Store (or not decided yet) fill the main table; the others are "Not live yet" or "Rejected" below it.
+  // Themes on the Theme Store (or not decided yet) fill the main table; the others, rejected ones included, are under "Not live yet".
   const rows = allRows.filter((r) => r.lifecycle === "live");
   const otherRows = allRows as unknown as OtherThemeRow[];
 
@@ -356,9 +356,7 @@ export default function ThemesPage() {
         </div>
       )}
 
-      {!loading && allRows.length > 0 && (
-        <NotLiveSection rows={otherRows.filter((r) => r.lifecycle === "uploaded" || r.lifecycle === "development")} onChanged={load} />
-      )}
+      {!loading && allRows.length > 0 && <NotLiveSection rows={otherRows.filter((r) => r.lifecycle !== "live")} onChanged={load} />}
 
       {!loading && rows.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -398,8 +396,6 @@ export default function ThemesPage() {
           }))}
         />
       )}
-
-      {!loading && allRows.length > 0 && <RejectedSection rows={otherRows.filter((r) => r.lifecycle === "rejected")} onChanged={load} />}
     </PageContainer>
   );
 }

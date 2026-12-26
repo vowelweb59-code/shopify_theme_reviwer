@@ -180,22 +180,23 @@ function AuthorTable({ rows, columns, emptyMessage }: { rows: OtherThemeRow[]; c
 }
 
 const STAGES = Object.keys(STAGE_LABELS) as Stage[];
-type View = "all" | "other" | Stage;
+type View = "all" | "other" | "rejected" | Stage;
 
-/** Themes not on the Theme Store, filtered by the step each is at. */
+/** Themes not on the Theme Store, filtered by the step each is at. Rejected ones are in their own tab only, not under All. */
 export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onChanged: () => void }) {
   const [view, setView] = useState<View>("all");
   // Panels opened so far stay mounted when closed, so a check that is running keeps its progress.
   const [opened, setOpened] = useState<string[]>([]);
   const [shown, setShown] = useState<string | null>(null);
 
-  const inView = (v: View) => rows.filter((r) => v === "all" || (r.stage ?? "other") === v);
+  const inView = (v: View) => rows.filter((r) => (r.lifecycle === "rejected" ? v === "rejected" : v === "all" || (r.stage ?? "other") === v));
   const shownRows = inView(view);
   const views: { id: View; label: string }[] = [
     { id: "all", label: "All" },
     ...STAGES.map((id) => ({ id, label: STAGE_LABELS[id] })),
     // Only when something is in none of the four (not started, on hold).
     ...(inView("other").length > 0 ? [{ id: "other" as const, label: "Not started" }] : []),
+    { id: "rejected", label: "Rejected" },
   ];
 
   const columns: TableColumn<OtherThemeRow>[] = [
@@ -209,17 +210,19 @@ export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onC
       className: "text-right",
       render: (r) => (
         <span className="inline-flex items-center gap-3 whitespace-nowrap">
-          <button
-            type="button"
-            aria-expanded={shown === r.theme._id}
-            onClick={() => {
-              setOpened((o) => (o.includes(r.theme._id) ? o : [...o, r.theme._id]));
-              setShown((s) => (s === r.theme._id ? null : r.theme._id));
-            }}
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            {shown === r.theme._id ? "Hide check" : "Check readiness"}
-          </button>
+          {view !== "rejected" && (
+            <button
+              type="button"
+              aria-expanded={shown === r.theme._id}
+              onClick={() => {
+                setOpened((o) => (o.includes(r.theme._id) ? o : [...o, r.theme._id]));
+                setShown((s) => (s === r.theme._id ? null : r.theme._id));
+              }}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              {shown === r.theme._id ? "Hide check" : "Check readiness"}
+            </button>
+          )}
           {openLink(r)}
         </span>
       ),
@@ -232,7 +235,7 @@ export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onC
         <h2 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">Not live yet</h2>
         <p className="mt-1 text-sm text-zinc-500">
           Designing and development follow who is reporting. Set Uploaded or Rejected yourself. A theme turns Under Review when it shows on a Shopify demo store
-          (checked hourly), and moves to the live table once it is on the Theme Store.
+          (checked hourly), and moves to the live table once it is on the Theme Store. Pick another status to bring a rejected theme back.
         </p>
       </div>
       <Tabs
@@ -241,30 +244,14 @@ export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onC
         activeId={view}
         onSelect={(id) => setView(id as View)}
       />
-      <AuthorTable key={view} rows={shownRows} columns={columns} emptyMessage="No theme has this status." />
+      <AuthorTable key={view} rows={shownRows} columns={columns} emptyMessage={view === "rejected" ? "No theme is rejected." : "No theme has this status."} />
       {rows
-        .filter((r) => opened.includes(r.theme._id))
+        .filter((r) => opened.includes(r.theme._id) && r.lifecycle !== "rejected")
         .map((r) => (
           <div key={r.theme._id} hidden={shown !== r.theme._id}>
             <ReadinessCheck row={r} onChanged={onChanged} onClose={() => setShown(null)} />
           </div>
         ))}
-    </div>
-  );
-}
-
-export function RejectedSection({ rows, onChanged }: { rows: OtherThemeRow[]; onChanged: () => void }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">Rejected themes</h2>
-        <p className="mt-1 text-sm text-zinc-500">Themes you have marked Rejected, or closed. Pick another status to bring one back.</p>
-      </div>
-      <AuthorTable
-        rows={rows}
-        columns={[themeColumn, statusColumn(onChanged), ...resultColumns, { key: "actions", header: "", className: "text-right", render: openLink }]}
-        emptyMessage="No theme is rejected."
-      />
     </div>
   );
 }

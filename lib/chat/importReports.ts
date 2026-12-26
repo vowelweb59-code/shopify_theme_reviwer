@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { forgetMemo } from "@/lib/cache/memo";
 import { isInShopifyTeam } from "@/lib/projects/teamStatus";
 import { todayInIst } from "@/lib/chat/teamActivity";
 import { ChatReport } from "@/models/chat-report";
@@ -8,6 +9,7 @@ import { Theme } from "@/models/theme";
 import { TimeEntry } from "@/models/time-entry";
 import { syncBuildStatuses } from "@/lib/projects/syncBuildStatuses";
 import { supersededReports } from "./superseded";
+import { newThemeFromReport } from "./newThemes";
 import { parseReport, splitReports, splitThemes } from "./parseReport";
 import { isIgnoredThemeLine, resolveMember, resolveTheme, type ThemeRef } from "./resolve";
 
@@ -60,6 +62,60 @@ async function syncStatusesQuietly(): Promise<void> {
     await syncBuildStatuses();
   } catch (err) {
     console.error("[chat] build status sync failed:", err instanceof Error ? err.message : err);
+  }
+}
+
+/** How far back a flagged report can bring its theme into the app (so an old, since-deleted theme doesn't come back). */
+const NEW_THEME_DAYS = 45;
+
+/**
+ * Adds each theme that a recent report names and the app doesn't have (lib/chat/newThemes.ts), with its Theme Design &
+ * Development project, then re-reads the flagged reports so they attach to it. Only a report by a designer or developer of the
+ * Shopify team counts. The build status rule then keeps it Under Designing or Under Development. Never fails an import.
+ */
+async function addReportedThemes(): Promise<void> {
+  try {
+    const flagged = await ChatReport.find({
+      status: "needs_review",
+      themeId: null,
+      memberId: { $ne: null },
+      locked: { $ne: true },
+      date: { $gte: new Date(Date.now() - NEW_THEME_DAYS * 86_400_000) },
+    })
+      .select("memberId rawText date")
+      .lean<{ memberId: unknown; rawText: string; date: Date }[]>();
+    if (flagged.length === 0) return;
+    const ctx = await loadContext();
+    const members = await TeamMember.find({ _id: { $in: flagged.map((r) => r.memberId) } })
+      .select("designation updatesAndPresetsOnly")
+      .lean<{ _id: unknown; designation?: string; updatesAndPresetsOnly?: boolean }[]>();
+    const builders = new Map(
+      members
+        .filter((m) => !m.updatesAndPresetsOnly && !ctx.managers.has(String(m._id)) && /designer|developer|ui\/ux/i.test(m.designation ?? ""))
+        .map((m) => [String(m._id), /developer/i.test(m.designation ?? "") ? "under_development" : "under_designing"])
+    );
+
+    let added = 0;
+    const themes = [...ctx.themeRefs];
+    for (const report of flagged) {
+      const status = builders.get(String(report.memberId));
+      if (!status) continue;
+      const parsed = parseReport(report.rawText, new Date(report.date).toISOString().slice(0, 10));
+      if (!parsed.ok) continue;
+      const found = newThemeFromReport(parsed.value.themeParts, themes);
+      if (!found) continue;
+      const theme = await Theme.create({ name: found.name, themeStoreLive: false });
+      await Project.create({ themeId: theme._id, name: found.name, type: "theme_development", status, portal: found.portal });
+      themes.push({ id: String(theme._id), name: found.name, presets: [], building: true });
+      console.log(`[chat] added new theme "${found.name}" (${found.portal}) from a report`);
+      added++;
+    }
+    if (added > 0) {
+      await reprocessFlaggedReports();
+      forgetMemo("themes:");
+    }
+  } catch (err) {
+    console.error("[chat] adding reported themes failed:", err instanceof Error ? err.message : err);
   }
 }
 
@@ -341,6 +397,7 @@ export async function importReports(inputs: ImportInput[]): Promise<ImportSummar
   await addPostersToTeams(teamAdds);
   await syncStatusesQuietly();
   if (entries.length > 0) await TimeEntry.insertMany(entries, { ordered: false });
+  await addReportedThemes();
   return summary;
 }
 
