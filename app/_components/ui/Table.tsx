@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 
 export type TableColumn<T> = {
   key: string;
@@ -30,6 +30,7 @@ export function ResponsiveTable<T>({
   rowClassName,
   pageSize,
   compact,
+  groupBy,
 }: {
   columns: TableColumn<T>[];
   rows: T[];
@@ -52,6 +53,9 @@ export function ResponsiveTable<T>({
   pageSize?: number;
   // Tighter cell padding and smaller text for dense tables that should fit one screen.
   compact?: boolean;
+  // Opt-in: rows are shown under one heading per group, in `order` (every key of a row must be listed there). Sorting
+  // applies within each group. Not meant to be combined with pageSize.
+  groupBy?: { key: (row: T) => string; order: readonly string[]; header: (key: string, rows: T[]) => ReactNode };
 }) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -75,6 +79,10 @@ export function ResponsiveTable<T>({
   // a blank page.
   const currentPage = Math.min(page, pageCount - 1);
   const paged = pageSize ? sorted.slice(currentPage * pageSize, currentPage * pageSize + pageSize) : sorted;
+
+  const groups: { key: string | null; rows: T[] }[] = groupBy
+    ? groupBy.order.map((key) => ({ key, rows: paged.filter((row) => groupBy.key(row) === key) })).filter((g) => g.rows.length > 0)
+    : [{ key: null, rows: paged }];
 
   function toggleSort(key: string) {
     if (sortKey === key) {
@@ -135,41 +143,57 @@ export function ResponsiveTable<T>({
             </tr>
           </thead>
           <tbody>
-            {paged.map((row) => (
-              <tr
-                key={rowKey(row)}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                {...rowKeys(row)}
-                className={`border-b border-border-subtle last:border-0 ${
-                  onRowClick ? "cursor-pointer hover:bg-black/[.02] dark:hover:bg-white/[.03]" : ""
-                } ${rowClassName?.(row) ?? ""}`}
-              >
-                {columns.map((c) => (
-                  <td key={c.key} className={`${compact ? "px-2.5 py-2 align-top" : "px-4 py-3"} ${c.className ?? ""}`}>
-                    {c.render(row)}
-                  </td>
+            {groups.map((g) => (
+              <Fragment key={g.key ?? "all"}>
+                {groupBy && g.key !== null && (
+                  <tr className="border-b border-border-subtle bg-surface-muted">
+                    <th scope="colgroup" colSpan={columns.length} className="px-4 py-2 text-left font-normal">
+                      {groupBy.header(g.key, g.rows)}
+                    </th>
+                  </tr>
+                )}
+                {g.rows.map((row) => (
+                  <tr
+                    key={rowKey(row)}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    {...rowKeys(row)}
+                    className={`border-b border-border-subtle last:border-0 ${
+                      onRowClick ? "cursor-pointer hover:bg-black/[.02] dark:hover:bg-white/[.03]" : ""
+                    } ${rowClassName?.(row) ?? ""}`}
+                  >
+                    {columns.map((c) => (
+                      <td key={c.key} className={`${compact ? "px-2.5 py-2 align-top" : "px-4 py-3"} ${c.className ?? ""}`}>
+                        {c.render(row)}
+                      </td>
+                    ))}
+                  </tr>
                 ))}
-              </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
       </div>
 
       <div className="flex flex-col gap-3 sm:hidden">
-        {paged.map((row) => (
-          <div
-            key={rowKey(row)}
-            onClick={onRowClick ? () => onRowClick(row) : undefined}
-            {...rowKeys(row)}
-            className={`rounded-lg border border-border-subtle p-4 ${onRowClick ? "cursor-pointer" : ""} ${rowClassName?.(row) ?? ""}`}
-          >
-            {columns.map((c) => (
-              <div key={c.key} className="flex items-center justify-between gap-3 py-1 text-sm first:pt-0 last:pb-0">
-                <span className="text-xs uppercase text-zinc-500">{c.header}</span>
-                <span className="text-right">{c.render(row)}</span>
+        {groups.map((g) => (
+          <Fragment key={g.key ?? "all"}>
+            {groupBy && g.key !== null && <div className="pt-2">{groupBy.header(g.key, g.rows)}</div>}
+            {g.rows.map((row) => (
+              <div
+                key={rowKey(row)}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                {...rowKeys(row)}
+                className={`rounded-lg border border-border-subtle p-4 ${onRowClick ? "cursor-pointer" : ""} ${rowClassName?.(row) ?? ""}`}
+              >
+                {columns.map((c) => (
+                  <div key={c.key} className="flex items-center justify-between gap-3 py-1 text-sm first:pt-0 last:pb-0">
+                    <span className="text-xs uppercase text-zinc-500">{c.header}</span>
+                    <span className="text-right">{c.render(row)}</span>
+                  </div>
+                ))}
               </div>
             ))}
-          </div>
+          </Fragment>
         ))}
       </div>
 

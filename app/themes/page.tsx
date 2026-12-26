@@ -12,6 +12,7 @@ import { FeatureMatrixTable } from "./_components/FeatureMatrixTable";
 import { FeatureSuggestions } from "./_components/FeatureSuggestions";
 import { UnderDevelopmentSection, type DevThemeRow } from "./_components/UnderDevelopmentSection";
 import type { ScoreCard } from "@/lib/themes/computeScoreboard";
+import { AUTHOR_ORDER, authorForTheme } from "@/lib/themes/authors";
 import { computeUpdatePriority, type UpdatePriorityResult } from "@/lib/themes/updatePriority";
 import { formatDateOnly as formatDate } from "@/app/_components/formatDate";
 
@@ -72,21 +73,6 @@ function isVersionMismatch(r: ThemeRow): boolean {
 function isStale(daysSinceUpdate: number | null): boolean {
   return daysSinceUpdate !== null && daysSinceUpdate > STALE_THRESHOLD_DAYS;
 }
-
-// A row is flagged for at most one reason visually (a colored left border +
-// tint) — version mismatch takes precedence over plain staleness since it's
-// the more actionable signal ("re-upload the current ZIP" vs. "check back
-// later"), even though both conditions can be true at once.
-function rowTone(r: PrioritizedThemeRow): "mismatch" | "stale" | null {
-  if (isVersionMismatch(r)) return "mismatch";
-  if (isStale(r.priority.daysSinceUpdate)) return "stale";
-  return null;
-}
-
-const ROW_TONE_CLASS: Record<"mismatch" | "stale", string> = {
-  mismatch: "border-l-4 border-l-status-fail-icon bg-status-fail-bg/40",
-  stale: "border-l-4 border-l-status-warning-icon bg-status-warning-bg/40",
-};
 
 function withPriority(row: ThemeRow): PrioritizedThemeRow {
   return {
@@ -238,8 +224,9 @@ export default function ThemesPage() {
     {
       key: "theme",
       header: "Theme",
+      className: "w-[22%]",
       render: (r) => (
-        <Link href={`/themes/${r.theme._id}`} className="font-medium text-zinc-950 hover:text-primary hover:underline dark:text-zinc-50">
+        <Link href={`/themes/${r.theme._id}`} className="font-semibold text-zinc-950 hover:text-primary hover:underline dark:text-zinc-50">
           {r.theme.name}
         </Link>
       ),
@@ -248,19 +235,18 @@ export default function ThemesPage() {
     ...(gitAudit?.running ? [auditColumn] : []),
     {
       key: "version",
-      header: "Current Version",
+      header: "Version",
       render: (r) => {
         if (!r.latestVersion) return <span className="text-zinc-400">—</span>;
-        const mismatch = isVersionMismatch(r);
         return (
-          <span className="inline-flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-xs">{r.latestVersion.version}</span>
-            {mismatch && (
+          <span className="inline-flex flex-wrap items-center gap-2 whitespace-nowrap">
+            <span className="font-mono text-xs tabular-nums">{r.latestVersion.version}</span>
+            {isVersionMismatch(r) && (
               <span
-                className="rounded-full bg-status-fail-bg px-1.5 py-0.5 text-[10px] font-semibold text-status-fail-text"
+                className="rounded-full bg-status-fail-bg px-2 py-0.5 text-[11px] font-medium text-status-fail-text"
                 title="The uploaded ZIP's version doesn't match the version currently live on the Shopify Theme Store."
               >
-                Theme Store: {r.theme.themeStoreVersion}
+                Store {r.theme.themeStoreVersion}
               </span>
             )}
           </span>
@@ -269,13 +255,13 @@ export default function ThemesPage() {
     },
     {
       key: "lastUpdate",
-      header: "Last Update",
+      header: "Last update",
       render: (r) => {
         const releasedAt = r.theme.themeStoreVersionReleasedAt;
         if (!releasedAt) return <span className="text-zinc-400">—</span>;
         const stale = isStale(r.priority.daysSinceUpdate);
         return (
-          <span className={stale ? "font-medium text-status-warning-text" : ""}>
+          <span className={`whitespace-nowrap ${stale ? "font-medium text-status-warning-text" : "text-zinc-600 dark:text-zinc-400"}`}>
             {formatDate(releasedAt)}
             {stale && <span className="ml-1 text-xs">({r.priority.daysSinceUpdate}d ago)</span>}
           </span>
@@ -288,21 +274,33 @@ export default function ThemesPage() {
       header: "Health",
       render: (r) => {
         const pct = healthPercent(r.checkTotals);
-        return pct === null ? <span className="text-zinc-400">—</span> : <span className={`font-semibold ${healthTone(pct)}`}>{pct}%</span>;
+        if (pct === null) return <span className="text-zinc-400">—</span>;
+        return (
+          <span className={`inline-flex items-center gap-2 ${healthTone(pct)}`}>
+            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700" aria-hidden>
+              <span className="block h-full rounded-full bg-current" style={{ width: `${pct}%` }} />
+            </span>
+            <span className="text-xs font-semibold tabular-nums">{pct}%</span>
+          </span>
+        );
       },
       sortValue: (r) => healthPercent(r.checkTotals) ?? -1,
     },
     {
       key: "results",
-      header: "Passed / Failed / Warnings",
+      header: "Pass / Fail / Warn",
       render: (r) =>
         r.checkTotals ? (
-          <span className="text-xs">
-            <span className="text-status-pass-text">{r.checkTotals.passed}</span>
-            {" / "}
-            <span className="text-status-fail-text">{r.checkTotals.failed}</span>
-            {" / "}
-            <span className="text-status-warning-text">{r.checkTotals.warnings}</span>
+          <span className="inline-grid grid-cols-3 gap-1.5 text-center text-xs font-medium tabular-nums">
+            <span className="min-w-8 rounded-md bg-status-pass-bg px-1.5 py-0.5 text-status-pass-text" title="Passed">
+              {r.checkTotals.passed}
+            </span>
+            <span className="min-w-8 rounded-md bg-status-fail-bg px-1.5 py-0.5 text-status-fail-text" title="Failed">
+              {r.checkTotals.failed}
+            </span>
+            <span className="min-w-8 rounded-md bg-status-warning-bg px-1.5 py-0.5 text-status-warning-text" title="Warnings">
+              {r.checkTotals.warnings}
+            </span>
           </span>
         ) : (
           <span className="text-zinc-400">—</span>
@@ -315,13 +313,27 @@ export default function ThemesPage() {
       render: (r) => (
         <Link
           href={`/themes/${r.theme._id}`}
-          className="rounded-full border border-border-subtle px-3 py-1.5 text-xs text-zinc-700 hover:border-border-strong hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-50"
+          className="whitespace-nowrap text-xs font-medium text-primary hover:underline"
+          aria-label={`Open ${r.theme.name}`}
         >
-          Open Theme
+          Open →
         </Link>
       ),
     },
   ];
+
+  const authorHeader = (author: string, group: PrioritizedThemeRow[]) => {
+    const behind = group.filter(isVersionMismatch).length;
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">{author}</span>
+        <span className="text-xs text-zinc-500">
+          {group.length} {group.length === 1 ? "theme" : "themes"}
+        </span>
+        {behind > 0 && <span className="text-xs font-medium text-status-fail-text">{behind} behind the Theme Store</span>}
+      </div>
+    );
+  };
 
   // Deliberately narrower than the 8-card scoreboard: only Features,
   // Future Updates (Opportunities), and both Performance scores — no
@@ -395,17 +407,9 @@ export default function ThemesPage() {
       {!loading && rows.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="text-sm text-zinc-500">
-              The theme most in need of an update is listed first — ranked by how long it&apos;s been since its last Theme Store release, feature coverage, Core
-              Web Vitals, and future-update opportunities, together.{" "}
-              <span className="inline-flex items-center gap-1 font-medium text-status-fail-text">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-status-fail-icon" /> Red rows
-              </span>{" "}
-              have a different version live on the Theme Store than what&apos;s uploaded here.{" "}
-              <span className="inline-flex items-center gap-1 font-medium text-status-warning-text">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-status-warning-icon" /> Amber rows
-              </span>{" "}
-              haven&apos;t had a Theme Store release in over {STALE_THRESHOLD_DAYS} days.
+            <p className="max-w-xl text-sm text-zinc-500">
+              Grouped by author; within each, the theme most in need of an update comes first. A red tag means the Theme Store has a different version; an amber
+              date means no release in over {STALE_THRESHOLD_DAYS} days.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button
@@ -432,11 +436,7 @@ export default function ThemesPage() {
             columns={columns}
             rows={rows}
             rowKey={(r) => r.theme._id}
-            theadClassName="bg-primary-tint text-primary-tint-text"
-            rowClassName={(r) => {
-              const tone = rowTone(r);
-              return tone ? ROW_TONE_CLASS[tone] : "";
-            }}
+            groupBy={{ key: (r) => authorForTheme(r.theme.name), order: AUTHOR_ORDER, header: authorHeader }}
           />
         </div>
       )}
