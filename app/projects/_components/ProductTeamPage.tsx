@@ -375,7 +375,7 @@ export function ProductTeamPage({ initialView }: { initialView: View }) {
         </div>
       </div>
 
-      <Tabs label="View" full items={VIEWS.map(([id, label]) => ({ id, label }))} activeId={view} onSelect={(id) => chooseView(id as View)} />
+      <Tabs label="View" items={VIEWS.map(([id, label]) => ({ id, label }))} activeId={view} onSelect={(id) => chooseView(id as View)} />
 
       {view === "deadlines" && <DeadlinesView />}
       {view === "team" && <TeamView />}

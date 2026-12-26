@@ -112,7 +112,7 @@ export default async function ServiceProjectPage({
 
       <Tabs
         label="Project sections"
-        full
+        variant="underline"
         items={[
           { id: "overview", label: "Overview", href: back ? `${base}?back=${encodeURIComponent(back)}` : base },
           { id: "settings", label: "Settings", href: `${base}?view=settings${back ? `&back=${encodeURIComponent(back)}` : ""}` },

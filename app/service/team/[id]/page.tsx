@@ -60,7 +60,7 @@ export default async function ServicePersonPage({
 
       <Tabs
         label="Team member sections"
-        full
+        variant="underline"
         items={[
           { id: "overview", label: "Overview", href: `/service/team/${id}` },
           { id: "settings", label: "Settings", href: `/service/team/${id}?view=settings` },

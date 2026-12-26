@@ -64,6 +64,7 @@ export function AnalyticsShell({ children }: { children: ReactNode }) {
 
           <Tabs
             label="Analytics sections"
+            variant="underline"
             items={ANALYTICS_SECTIONS.map((s) => ({ id: s.href, href: linkQuery ? `${s.href}?${linkQuery}` : s.href, label: s.label }))}
             activeId={pathname}
           />

@@ -1,26 +1,20 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
+import { Brand } from "./Brand";
 import { FOOTER_ITEMS, NAV_ITEMS } from "./navItems";
+import { NavLinks } from "./NavLinks";
 import { SignOutButton } from "./SignOutButton";
-
-function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 /** Top bar + slide-in drawer, shown only below md. Radix Dialog supplies the focus trap and Escape-to-close for the drawer. */
 export function MobileNav({ authEnabled }: { authEnabled: boolean }) {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   return (
     <div className="flex items-center justify-between border-b border-border-subtle bg-surface px-4 py-3 md:hidden">
-      <span className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Shopify Theme Auditor</span>
+      <Brand />
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger asChild>
           <button
@@ -46,52 +40,14 @@ export function MobileNav({ authEnabled }: { authEnabled: boolean }) {
                 </button>
               </Dialog.Close>
             </div>
-            <nav aria-label="Main" className="flex flex-col gap-0.5 px-2">
-              {NAV_ITEMS.map((item) => {
-                const active = [item.href, ...(item.also ?? [])].some((h) => isActive(pathname, h));
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${
-                      active
-                        ? "bg-primary-tint font-medium text-primary-tint-text"
-                        : "text-zinc-600 hover:bg-black/[.04] hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[.04] dark:hover:text-zinc-100"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                    {item.label}
-                  </Link>
-                );
-              })}
+            <nav aria-label="Main" className="flex flex-col gap-1 px-3">
+              <NavLinks items={NAV_ITEMS} onNavigate={() => setOpen(false)} />
             </nav>
-            <nav aria-label="Footer" className="mt-auto flex flex-col gap-0.5 border-t empty:hidden border-border-subtle px-2 py-2">
-              {FOOTER_ITEMS.map((item) => {
-                const active = [item.href, ...(item.also ?? [])].some((h) => isActive(pathname, h));
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${
-                      active
-                        ? "bg-primary-tint font-medium text-primary-tint-text"
-                        : "text-zinc-600 hover:bg-black/[.04] hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[.04] dark:hover:text-zinc-100"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                    {item.label}
-                  </Link>
-                );
-              })}
+            <nav aria-label="Footer" className="mt-auto flex flex-col gap-1 border-t border-border-subtle px-3 py-3">
+              <NavLinks items={FOOTER_ITEMS} onNavigate={() => setOpen(false)} />
             </nav>
             {authEnabled && (
-              <div className="border-t border-border-subtle px-2 py-2">
+              <div className="px-3 pb-3">
                 <SignOutButton />
               </div>
             )}

@@ -26,6 +26,8 @@ writing Next.js code** (AGENTS.md: this Next.js differs from training data).
 scheduler and folders. Theme `TeamMember`, `Project`, `TimeEntry`, `ChatConnection`, `lib/chat/*` are never used by Service, and the
 reverse. Shared login, no roles, everything visible to anyone signed in (rates, prices and salaries included).
 
+**Navigation design** (2026-12-26): three levels, all through `ui/Tabs.tsx`: `underline` for a section's or record's pages, `track` (segmented) for views and switches inside a page, `chips` for filters. Sidebar and phone drawer share `shell/NavLinks.tsx`; Settings is pinned at the bottom (`FOOTER_ITEMS`).
+
 ### Route map
 
 | Area                       | Routes (`app/`)                                                                                                                                                                                                                       | Logic                                                                  |

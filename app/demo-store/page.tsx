@@ -510,7 +510,7 @@ function DemoStoreView() {
     <PageContainer>
       <h1 className="text-3xl font-semibold text-zinc-950 dark:text-zinc-50">Shopify Demo Store</h1>
 
-      <Tabs label="Sections" full items={VIEW_TABS.map((t) => ({ id: t.key, label: t.label }))} activeId={view} onSelect={(id) => setView(id as typeof view)} />
+      <Tabs label="Sections" items={VIEW_TABS.map((t) => ({ id: t.key, label: t.label }))} activeId={view} onSelect={(id) => setView(id as typeof view)} />
 
       {view === "history" && (
         <div role="tabpanel" id="view-panel-history" aria-labelledby="view-tab-history" className="flex flex-col gap-4">

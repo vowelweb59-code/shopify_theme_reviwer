@@ -107,7 +107,13 @@ export function TabbedPageClient({
         </div>
       ) : (
         <>
-          <Tabs label={title || "Sections"} items={tabs.map((t) => ({ id: t.id, label: t.label }))} activeId={activeTab} onSelect={selectTab} />
+          <Tabs
+            label={title || "Sections"}
+            variant="underline"
+            items={tabs.map((t) => ({ id: t.id, label: t.label }))}
+            activeId={activeTab}
+            onSelect={selectTab}
+          />
           {(tabs.find((t) => t.id === activeTab) ?? tabs[0]).content}
         </>
       )}
