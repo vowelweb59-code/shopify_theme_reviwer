@@ -183,7 +183,7 @@ Models: `models/service-*.ts` (`_id` = UUID string; project embeds `contract`, `
 
 ## 5. Themes half
 
-- **Themes page** (`/themes`): shows live Theme Store themes only (`themeStoreLive`); rejected, Aspire (= Rare) and Silver (`CLOSED_THEMES`) are hidden from Under development. The main table is **grouped by author** (owner 2026-12-26; map in `lib/themes/authors.ts`, unlisted themes fall under Other: add a new theme there), ordered by update priority inside each group.
+- **Themes page** (`/themes`): shows live Theme Store themes only (`themeStoreLive`); rejected, Aspire (= Rare) and Silver (`CLOSED_THEMES`) are hidden from Under development. The main table is **grouped by author** (owner 2026-12-26; map in `lib/themes/authors.ts`, unlisted themes fall under Other: add a new theme there), ordered by update priority inside each group. The groups are an accordion, only the first open at load.
   Code comes from one Git repo per theme (`gitRepoUrl`, optional `GIT_ACCESS_TOKEN`); audit every 48 h or "Pull from Git and audit (all)" with a progress column;
   demo-store passwords are stored AES-encrypted and used per audit (PageSpeed cannot log in). Audit includes live checks (demo realism, feature availability,
   Core Web Vitals per preset needing `PAGESPEED_API_KEY`). New theme: `npm run theme:add -- "<Name>" --apply`. Theme Update projects are created automatically after an audit.

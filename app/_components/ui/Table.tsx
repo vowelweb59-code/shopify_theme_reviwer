@@ -53,13 +53,16 @@ export function ResponsiveTable<T>({
   pageSize?: number;
   // Tighter cell padding and smaller text for dense tables that should fit one screen.
   compact?: boolean;
-  // Opt-in: rows are shown under one heading per group, in `order` (every key of a row must be listed there). Sorting
-  // applies within each group. Not meant to be combined with pageSize.
+  // Opt-in: rows are shown under one heading per group, in `order` (every key of a row must be listed there). The groups are
+  // an accordion: each heading opens and closes its rows, the first starts open. Sorting applies within each group. Not
+  // meant to be combined with pageSize.
   groupBy?: { key: (row: T) => string; order: readonly string[]; header: (key: string, rows: T[]) => ReactNode };
 }) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(0);
+  // Groups the user has opened or closed; one not listed here is open only if it is the first.
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   const sorted = useMemo(() => {
     const col = columns.find((c) => c.key === sortKey);
@@ -83,6 +86,20 @@ export function ResponsiveTable<T>({
   const groups: { key: string | null; rows: T[] }[] = groupBy
     ? groupBy.order.map((key) => ({ key, rows: paged.filter((row) => groupBy.key(row) === key) })).filter((g) => g.rows.length > 0)
     : [{ key: null, rows: paged }];
+
+  const isOpen = (key: string | null, index: number) => key === null || (openGroups[key] ?? index === 0);
+
+  const groupToggle = (key: string, index: number, groupRows: T[]) => (
+    <button
+      type="button"
+      onClick={() => setOpenGroups((o) => ({ ...o, [key]: !isOpen(key, index) }))}
+      aria-expanded={isOpen(key, index)}
+      className="flex w-full items-center gap-2 px-4 py-3 text-left"
+    >
+      <ChevronRight className={`h-4 w-4 shrink-0 text-primary transition-transform ${isOpen(key, index) ? "rotate-90" : ""}`} aria-hidden />
+      {groupBy?.header(key, groupRows)}
+    </button>
+  );
 
   function toggleSort(key: string) {
     if (sortKey === key) {
@@ -129,7 +146,7 @@ export function ResponsiveTable<T>({
                     <button
                       type="button"
                       onClick={() => toggleSort(c.key)}
-                      className="inline-flex items-center gap-1 hover:text-zinc-800 dark:hover:text-zinc-200"
+                      className="inline-flex items-center gap-1 uppercase hover:text-zinc-800 dark:hover:text-zinc-200"
                     >
                       {c.header}
                       {sortKey === c.key &&
@@ -143,16 +160,16 @@ export function ResponsiveTable<T>({
             </tr>
           </thead>
           <tbody>
-            {groups.map((g) => (
+            {groups.map((g, i) => (
               <Fragment key={g.key ?? "all"}>
                 {groupBy && g.key !== null && (
                   <tr className="border-b border-border-subtle bg-surface-muted">
-                    <th scope="colgroup" colSpan={columns.length} className="px-4 py-2 text-left font-normal">
-                      {groupBy.header(g.key, g.rows)}
+                    <th scope="colgroup" colSpan={columns.length} className="p-0 text-left font-normal normal-case">
+                      {groupToggle(g.key, i, g.rows)}
                     </th>
                   </tr>
                 )}
-                {g.rows.map((row) => (
+                {(isOpen(g.key, i) ? g.rows : []).map((row) => (
                   <tr
                     key={rowKey(row)}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -175,10 +192,10 @@ export function ResponsiveTable<T>({
       </div>
 
       <div className="flex flex-col gap-3 sm:hidden">
-        {groups.map((g) => (
+        {groups.map((g, i) => (
           <Fragment key={g.key ?? "all"}>
-            {groupBy && g.key !== null && <div className="pt-2">{groupBy.header(g.key, g.rows)}</div>}
-            {g.rows.map((row) => (
+            {groupBy && g.key !== null && <div className="rounded-lg border border-border-subtle bg-surface-muted">{groupToggle(g.key, i, g.rows)}</div>}
+            {(isOpen(g.key, i) ? g.rows : []).map((row) => (
               <div
                 key={rowKey(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
