@@ -6,9 +6,9 @@ type ButtonVariant = "primary" | "secondary" | "destructive";
 type ButtonSize = "sm" | "md";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary-hover border border-transparent",
+  primary: "bg-primary text-primary-foreground hover:bg-primary-hover border border-transparent shadow-sm",
   secondary:
-    "bg-transparent text-zinc-700 dark:text-zinc-300 border border-border-subtle hover:text-zinc-950 hover:border-border-strong dark:hover:text-zinc-50",
+    "bg-surface text-zinc-700 dark:text-zinc-300 border border-border-strong shadow-sm hover:bg-primary-tint hover:text-primary-tint-text hover:border-primary",
   destructive: "bg-transparent text-red-700 dark:text-red-400 border border-red-300 dark:border-red-800 hover:bg-red-50 dark:hover:bg-red-950",
 };
 
@@ -25,7 +25,7 @@ export const Button = forwardRef<
     <button
       ref={ref}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...props}
     >
       {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}

@@ -28,6 +28,8 @@ reverse. Shared login, no roles, everything visible to anyone signed in (rates, 
 
 **Navigation design** (2026-12-26): three levels, all through `ui/Tabs.tsx`: `underline` for a section's or record's pages, `track` (segmented) for views and switches inside a page, `chips` for filters. Sidebar and phone drawer share `shell/NavLinks.tsx`; Settings is pinned at the bottom (`FOOTER_ITEMS`).
 
+**Colour and surfaces** (2026-12-26): each section has an accent. `shell/sections.ts` sets `data-section` on `<main>`; `app/globals.css` maps it to `--primary` and styles headings, tables, panels and metric tiles for every page, so use the `primary` classes, not a fixed hue (red / amber / green mean status). A new section needs a line in both.
+
 ### Route map
 
 | Area                       | Routes (`app/`)                                                                                                                                                                                                                       | Logic                                                                  |

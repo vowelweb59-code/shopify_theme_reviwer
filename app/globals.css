@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
+  --background: #f6f7fb;
   --foreground: #171717;
 
   /* Neutral surfaces — the sidebar, cards, and subtle dividers all trace
      to these instead of ad hoc black/[.08]-style literals repeated across
      the app. */
   --surface: #ffffff;
-  --surface-muted: #fafafa;
-  --surface-sidebar: #fafafa;
+  --surface-muted: #f4f5fa;
+  --surface-sidebar: #ffffff;
   --border-subtle: rgb(0 0 0 / 0.08);
   --border-strong: rgb(0 0 0 / 0.145);
 
@@ -115,7 +115,12 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family:
+    var(--font-sans),
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    sans-serif;
 }
 
 /* One consistent, visible focus ring app-wide instead of relying on (or
@@ -125,4 +130,107 @@ body {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
   border-radius: 2px;
+}
+
+/* Section colours (2026-12-26). AppShell puts data-section on <main>; everything inside that uses the accent (tabs, buttons, links,
+   chips, headings, table headers) takes the section's colour. Red, amber and green stay for status. Each --accent keeps white text
+   readable on it. */
+main[data-section] {
+  --accent: #4f46e5;
+}
+main[data-section="product"] {
+  --accent: #7c3aed;
+}
+main[data-section="reviews"] {
+  --accent: #b45309;
+}
+main[data-section="earnings"] {
+  --accent: #047857;
+}
+main[data-section="ads"] {
+  --accent: #be185d;
+}
+main[data-section="sales"] {
+  --accent: #0f766e;
+}
+main[data-section="analytics"] {
+  --accent: #0369a1;
+}
+main[data-section="store"] {
+  --accent: #a21caf;
+}
+main[data-section="service"] {
+  --accent: #2563eb;
+}
+
+main[data-section] {
+  --primary: var(--accent);
+  --primary-hover: color-mix(in srgb, var(--accent) 85%, black);
+  --primary-tint: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  --primary-tint-text: color-mix(in srgb, var(--accent) 80%, black);
+  /* A soft wash of the section colour behind the top of the page. */
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 9%, transparent), transparent 18rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  main[data-section] {
+    --primary: color-mix(in srgb, var(--accent) 55%, white);
+    --primary-hover: color-mix(in srgb, var(--accent) 45%, white);
+    --primary-tint: color-mix(in srgb, var(--accent) 24%, var(--surface));
+    --primary-tint-text: color-mix(in srgb, var(--accent) 35%, white);
+  }
+}
+
+/* Defaults for panels. In the components layer, so a panel's own bg-*, shadow-* classes still win. */
+@layer components {
+  main :is(.rounded-lg, .rounded-xl).border.border-border-subtle {
+    background-color: var(--surface);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
+  }
+}
+
+/* Metric tiles: a strip of the section colour (unlayered, or the tile's own `border` class would win). Tiles with their own
+   coloured left edge are left alone. */
+main .grid > .rounded-lg.border.border-border-subtle.p-4:not([class*="border-l-"]) {
+  border-top: 3px solid var(--primary);
+}
+
+/* Unlayered on purpose: these unify the many hand-written headings and tables, overriding their own classes. */
+main h1 {
+  letter-spacing: -0.02em;
+  padding-bottom: 0.5rem;
+  background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 35%, transparent)) left bottom / 2.75rem 4px no-repeat;
+}
+main h2 {
+  letter-spacing: -0.01em;
+  padding-left: 0.75rem;
+  background: linear-gradient(var(--primary), var(--primary)) left center / 4px 1em no-repeat;
+}
+main thead,
+main thead tr,
+main thead th {
+  background-color: var(--primary-tint);
+  color: var(--primary-tint-text);
+}
+main thead th {
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+main tbody tr {
+  transition: background-color 0.12s;
+}
+main tbody tr:hover {
+  background-color: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+
+input,
+select,
+textarea {
+  accent-color: var(--primary);
+}
+main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  background-color: var(--surface);
+}
+main :is(input, select, textarea):focus {
+  border-color: var(--primary);
 }
