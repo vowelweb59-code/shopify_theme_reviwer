@@ -6,13 +6,17 @@ import { ResponsiveTable, type TableColumn } from "@/app/_components/ui/Table";
 import { Tabs } from "@/app/_components/ui/Tabs";
 import { formatDateOnly as formatDate } from "@/app/_components/formatDate";
 import { AUTHOR_ORDER, authorForTheme } from "@/lib/themes/authors";
-import type { DemoSighting, Lifecycle } from "@/lib/themes/lifecycle";
+import { STAGE_LABELS, type DemoSighting, type Lifecycle, type Stage } from "@/lib/themes/lifecycle";
+import type { ProjectStatus } from "@/lib/projects/constants";
 import { ReadinessCheck, type CheckableTheme } from "./ReadinessCheck";
 import { AuthorHeader, HealthCell, ResultsCell, healthPercent, type CheckTotals } from "./themeCells";
 
 export type OtherThemeRow = CheckableTheme & {
   lifecycle: Lifecycle;
+  stage: Stage | null;
   statusLabel: string;
+  projectId: string | null;
+  projectStatus: ProjectStatus | null;
   portal: string | null;
   demoStores: DemoSighting[];
   latestAudit: { _id: string; startedAt: string } | null;
@@ -39,18 +43,81 @@ const themeColumn: TableColumn<OtherThemeRow> = {
   sortValue: (r) => r.theme.name,
 };
 
-const statusColumn: TableColumn<OtherThemeRow> = {
+// What the owner can set by hand. Designing / development also follow the team's reports, and under review a demo store sighting.
+const SETTABLE: readonly [ProjectStatus, string][] = [
+  ["under_designing", STAGE_LABELS.designing],
+  ["under_development", STAGE_LABELS.development],
+  ["theme_uploaded", STAGE_LABELS.uploaded],
+  ["rejected", "Rejected"],
+];
+
+/** The status as a dropdown that saves to the theme's build project; plain text when there is nothing to change. */
+function StatusCell({ row, onChanged }: { row: OtherThemeRow; onChanged: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const tone = STATUS_TONE[row.statusLabel] ?? "bg-primary-tint text-primary-tint-text";
+  const pill = `whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`;
+
+  // No build project to save on, or a theme the owner closed for good (rejected without its project saying so).
+  if (!row.projectId || (row.lifecycle === "rejected" && row.projectStatus !== "rejected")) {
+    return (
+      <span className={pill} title={row.projectId ? undefined : "Add this theme's project in Product Team to set a status."}>
+        {row.statusLabel}
+      </span>
+    );
+  }
+
+  async function save(status: string) {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${row.projectId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn't save the status.");
+      else onChanged();
+    } catch {
+      setError("Lost connection to the server. Try again.");
+    }
+    setSaving(false);
+  }
+
+  // What is shown may not be one of the choices (Under Review comes from the demo store): it is then listed, but can't be picked.
+  const current = SETTABLE.find(([, label]) => label === row.statusLabel)?.[0] ?? "";
+  return (
+    <span className="flex flex-col gap-1">
+      <select
+        aria-label={`Status of ${row.theme.name}`}
+        className={`w-fit cursor-pointer rounded-full border-0 py-0.5 pl-2 pr-1 text-xs font-medium disabled:opacity-60 ${tone}`}
+        value={current}
+        disabled={saving}
+        onChange={(e) => void save(e.target.value)}
+      >
+        {current === "" && (
+          <option value="" disabled>
+            {row.statusLabel}
+          </option>
+        )}
+        {SETTABLE.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      {error && <span className="text-xs text-status-fail-text">{error}</span>}
+    </span>
+  );
+}
+
+const statusColumn = (onChanged: () => void): TableColumn<OtherThemeRow> => ({
   key: "status",
   header: "Status",
-  render: (r) => (
-    <span
-      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_TONE[r.statusLabel] ?? "bg-primary-tint text-primary-tint-text"}`}
-    >
-      {r.statusLabel}
-    </span>
-  ),
+  // The tone and the choice follow the row, so a saved row gets a fresh cell.
+  render: (r) => <StatusCell key={`${r.theme._id}:${r.statusLabel}`} row={r} onChanged={onChanged} />,
   sortValue: (r) => r.statusLabel,
-};
+});
 
 const demoStoreColumn: TableColumn<OtherThemeRow> = {
   key: "demoStore",
@@ -111,21 +178,29 @@ function AuthorTable({ rows, columns, emptyMessage }: { rows: OtherThemeRow[]; c
   );
 }
 
-/** Themes not on the Theme Store: a filter between those handed to Shopify and those still being built. */
+const STAGES = Object.keys(STAGE_LABELS) as Stage[];
+type View = "all" | "other" | Stage;
+
+/** Themes not on the Theme Store, filtered by the step each is at. */
 export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onChanged: () => void }) {
-  const [chosen, setChosen] = useState<"uploaded" | "development" | null>(null);
+  const [view, setView] = useState<View>("all");
   // Panels opened so far stay mounted when closed, so a check that is running keeps its progress.
   const [opened, setOpened] = useState<string[]>([]);
   const [shown, setShown] = useState<string | null>(null);
 
-  const uploaded = rows.filter((r) => r.lifecycle === "uploaded");
-  const development = rows.filter((r) => r.lifecycle === "development");
-  const view = chosen ?? (uploaded.length > 0 ? "uploaded" : "development");
+  const inView = (v: View) => rows.filter((r) => v === "all" || (r.stage ?? "other") === v);
+  const shownRows = inView(view);
+  const views: { id: View; label: string }[] = [
+    { id: "all", label: "All" },
+    ...STAGES.map((id) => ({ id, label: STAGE_LABELS[id] })),
+    // Only when something is in none of the four (not started, on hold).
+    ...(inView("other").length > 0 ? [{ id: "other" as const, label: "Not started" }] : []),
+  ];
 
   const columns: TableColumn<OtherThemeRow>[] = [
     themeColumn,
-    statusColumn,
-    ...(view === "uploaded" ? [demoStoreColumn] : []),
+    statusColumn(onChanged),
+    ...(shownRows.some((r) => r.demoStores.length > 0) ? [demoStoreColumn] : []),
     ...resultColumns,
     {
       key: "actions",
@@ -155,25 +230,17 @@ export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onC
       <div>
         <h2 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">Not live yet</h2>
         <p className="mt-1 text-sm text-zinc-500">
-          Uploaded themes are with Shopify: seen on an ops demo store (checked hourly) or marked uploaded on their project. A theme moves to the live table by
-          itself once it is on the Theme Store.
+          Designing and development follow who is reporting. Set Uploaded or Rejected yourself. A theme turns Under Review when it shows on a Shopify demo store
+          (checked hourly), and moves to the live table once it is on the Theme Store.
         </p>
       </div>
       <Tabs
-        label="Themes not live yet"
-        items={[
-          { id: "uploaded", label: "Uploaded", count: uploaded.length },
-          { id: "development", label: "Under development", count: development.length },
-        ]}
+        label="Status of themes not live yet"
+        items={views.map((v) => ({ id: v.id, label: v.label, count: inView(v.id).length }))}
         activeId={view}
-        onSelect={(id) => setChosen(id as "uploaded" | "development")}
+        onSelect={(id) => setView(id as View)}
       />
-      <AuthorTable
-        key={view}
-        rows={view === "uploaded" ? uploaded : development}
-        columns={columns}
-        emptyMessage={view === "uploaded" ? "No theme is uploaded and waiting to go live." : "No theme is under development. Add one with “Add Theme”."}
-      />
+      <AuthorTable key={view} rows={shownRows} columns={columns} emptyMessage="No theme has this status." />
       {rows
         .filter((r) => opened.includes(r.theme._id))
         .map((r) => (
@@ -185,18 +252,16 @@ export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onC
   );
 }
 
-export function RejectedSection({ rows }: { rows: OtherThemeRow[] }) {
+export function RejectedSection({ rows, onChanged }: { rows: OtherThemeRow[]; onChanged: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <div>
         <h2 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">Rejected themes</h2>
-        <p className="mt-1 text-sm text-zinc-500">
-          Themes whose build project is Rejected, or that were closed. Change the project&apos;s status to bring one back.
-        </p>
+        <p className="mt-1 text-sm text-zinc-500">Themes you have marked Rejected, or closed. Pick another status to bring one back.</p>
       </div>
       <AuthorTable
         rows={rows}
-        columns={[themeColumn, statusColumn, ...resultColumns, { key: "actions", header: "", className: "text-right", render: openLink }]}
+        columns={[themeColumn, statusColumn(onChanged), ...resultColumns, { key: "actions", header: "", className: "text-right", render: openLink }]}
         emptyMessage="No theme is rejected."
       />
     </div>

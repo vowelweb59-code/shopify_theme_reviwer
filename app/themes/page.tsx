@@ -456,7 +456,7 @@ export default function ThemesPage() {
         </div>
       )}
 
-      {!loading && allRows.length > 0 && <RejectedSection rows={otherRows.filter((r) => r.lifecycle === "rejected")} />}
+      {!loading && allRows.length > 0 && <RejectedSection rows={otherRows.filter((r) => r.lifecycle === "rejected")} onChanged={load} />}
     </PageContainer>
   );
 }

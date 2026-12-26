@@ -3,6 +3,7 @@ import { isInShopifyTeam } from "@/lib/projects/teamStatus";
 import { todayInIst } from "@/lib/chat/teamActivity";
 import { invalidIdResponse, isValidObjectId } from "@/lib/api/validation";
 import { recordAdminAudit } from "@/lib/api/adminAudit";
+import { forgetMemo } from "@/lib/cache/memo";
 import { connectToDatabase } from "@/lib/db/connect";
 import { MAX_DESCRIPTION, typeHasStatus } from "@/lib/projects/constants";
 import { parseProjectFields, parseProjectMembers, parseRounds } from "@/lib/projects/sanitize";
@@ -121,6 +122,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
 
   project.set(update);
   await project.save();
+  // The Themes page shows each theme's status from its project.
+  forgetMemo("themes:");
   return NextResponse.json({ project });
 }
 

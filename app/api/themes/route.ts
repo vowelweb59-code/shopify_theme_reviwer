@@ -72,8 +72,8 @@ async function loadThemeRows(request: Request) {
   const [buildProjects, sightings] = await Promise.all([
     Project.find({ themeId: { $in: themeIds }, type: { $in: ["theme_development", null] } })
       .sort({ updatedAt: 1 })
-      .select("themeId status portal")
-      .lean<{ themeId: unknown; status?: ProjectStatus | null; portal?: string | null }[]>(),
+      .select("_id themeId status portal")
+      .lean<{ _id: unknown; themeId: unknown; status?: ProjectStatus | null; portal?: string | null }[]>(),
     DemoStoreThemeRecord.find()
       .sort({ startedAt: 1 })
       .select("store themeName schemaName lastSeenAt startedAt endedAt")
@@ -82,7 +82,8 @@ async function loadThemeRows(request: Request) {
 
   const standing = (theme: (typeof themes)[number]) => {
     const own = buildProjects.filter((p) => String(p.themeId) === String(theme._id));
-    const project = own.at(-1);
+    // The rejected one if there is one (it is what puts the theme under Rejected), else the latest: its status is edited from the page.
+    const project = own.find((p) => p.status === "rejected") ?? own.at(-1);
     const byStore = new Map<string, DemoSighting>();
     for (const r of sightings) {
       if (!storeNameMatchesTheme(r.themeName, theme.name) && !storeNameMatchesTheme(r.schemaName, theme.name)) continue;
@@ -103,6 +104,8 @@ async function loadThemeRows(request: Request) {
         onDemoStore: demoStores.length > 0,
       }),
       portal: project?.portal ?? null,
+      projectId: project ? String(project._id) : null,
+      projectStatus: project?.status ?? null,
       demoStores,
     };
   };
