@@ -10,9 +10,12 @@ const AUTHOR_THEMES: readonly { author: string; themes: readonly string[] }[] = 
   { author: "SAMS", themes: ["Nexus"] },
 ];
 
-export const AUTHOR_ORDER: readonly string[] = [...AUTHOR_THEMES.map((a) => a.author), OTHER_AUTHOR];
+// "Flex" is a portal a project can have that publishes no live theme of ours yet.
+export const AUTHOR_ORDER: readonly string[] = [...AUTHOR_THEMES.map((a) => a.author), "Flex", OTHER_AUTHOR];
 
-export function authorForTheme(themeName: string): string {
+/** `portal` is the theme's project portal (the Theme Store account), which wins over the list: themes not live yet are not listed. */
+export function authorForTheme(themeName: string, portal?: string | null): string {
+  if (portal && AUTHOR_ORDER.includes(portal)) return portal;
   const n = themeName.trim().toLowerCase();
   return AUTHOR_THEMES.find((a) => a.themes.some((t) => t.toLowerCase() === n))?.author ?? OTHER_AUTHOR;
 }

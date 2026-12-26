@@ -10,15 +10,16 @@ import { EmptyState } from "@/app/_components/ui/EmptyState";
 import { AddThemeModal } from "./_components/AddThemeModal";
 import { FeatureMatrixTable } from "./_components/FeatureMatrixTable";
 import { FeatureSuggestions } from "./_components/FeatureSuggestions";
-import { UnderDevelopmentSection, type DevThemeRow } from "./_components/UnderDevelopmentSection";
+import { NotLiveSection, RejectedSection, type OtherThemeRow } from "./_components/OtherThemeSections";
+import { AuthorHeader, HealthCell, ResultsCell, healthPercent, healthTone, type CheckTotals } from "./_components/themeCells";
+import type { Lifecycle } from "@/lib/themes/lifecycle";
 import type { ScoreCard } from "@/lib/themes/computeScoreboard";
 import { AUTHOR_ORDER, authorForTheme } from "@/lib/themes/authors";
 import { computeUpdatePriority, type UpdatePriorityResult } from "@/lib/themes/updatePriority";
 import { formatDateOnly as formatDate } from "@/app/_components/formatDate";
 
-type CheckTotals = { total: number; passed: number; failed: number; warnings: number; notTested: number };
-
 type ThemeRow = {
+  lifecycle: Lifecycle;
   theme: {
     _id: string;
     name: string;
@@ -41,17 +42,6 @@ type GitAuditState = {
   progress: { total: number; done: number; current: string | null; failed: { name: string; error: string }[] } | null;
   themes: Record<string, { percent: number; label: string }>;
 };
-
-function healthPercent(totals: CheckTotals | null): number | null {
-  if (!totals || totals.total === 0) return null;
-  return Math.round((totals.passed / totals.total) * 100);
-}
-
-function healthTone(percent: number) {
-  if (percent >= 90) return "text-status-pass-text";
-  if (percent >= 70) return "text-status-warning-text";
-  return "text-status-fail-text";
-}
 
 function scoreCard(scoreboard: ScoreCard[] | null, id: string): ScoreCard | undefined {
   return scoreboard?.find((c) => c.id === id);
@@ -120,9 +110,9 @@ export default function ThemesPage() {
     load();
   }, []);
 
-  // Themes on the Theme Store (or not decided yet) fill the main table; themes known not to be there yet are the "Under development" section.
-  const rows = allRows.filter((r) => r.theme.themeStoreLive !== false);
-  const devRows = allRows.filter((r) => r.theme.themeStoreLive === false) as unknown as DevThemeRow[];
+  // Themes on the Theme Store (or not decided yet) fill the main table; the others are "Not live yet" or "Rejected" below it.
+  const rows = allRows.filter((r) => r.lifecycle === "live");
+  const otherRows = allRows as unknown as OtherThemeRow[];
 
   // "Last Update"/version-mismatch data only exists for a theme once its
   // Theme Store listing has been checked (a per-theme, on-request action —
@@ -272,39 +262,13 @@ export default function ThemesPage() {
     {
       key: "health",
       header: "Health",
-      render: (r) => {
-        const pct = healthPercent(r.checkTotals);
-        if (pct === null) return <span className="text-zinc-400">—</span>;
-        return (
-          <span className={`inline-flex items-center gap-2 ${healthTone(pct)}`}>
-            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700" aria-hidden>
-              <span className="block h-full rounded-full bg-current" style={{ width: `${pct}%` }} />
-            </span>
-            <span className="text-xs font-semibold tabular-nums">{pct}%</span>
-          </span>
-        );
-      },
+      render: (r) => <HealthCell totals={r.checkTotals} />,
       sortValue: (r) => healthPercent(r.checkTotals) ?? -1,
     },
     {
       key: "results",
       header: "Pass / Fail / Warn",
-      render: (r) =>
-        r.checkTotals ? (
-          <span className="inline-grid grid-cols-3 gap-1.5 text-center text-xs font-medium tabular-nums">
-            <span className="min-w-8 rounded-md bg-status-pass-bg px-1.5 py-0.5 text-status-pass-text" title="Passed">
-              {r.checkTotals.passed}
-            </span>
-            <span className="min-w-8 rounded-md bg-status-fail-bg px-1.5 py-0.5 text-status-fail-text" title="Failed">
-              {r.checkTotals.failed}
-            </span>
-            <span className="min-w-8 rounded-md bg-status-warning-bg px-1.5 py-0.5 text-status-warning-text" title="Warnings">
-              {r.checkTotals.warnings}
-            </span>
-          </span>
-        ) : (
-          <span className="text-zinc-400">—</span>
-        ),
+      render: (r) => <ResultsCell totals={r.checkTotals} />,
     },
     {
       key: "actions",
@@ -325,13 +289,11 @@ export default function ThemesPage() {
   const authorHeader = (author: string, group: PrioritizedThemeRow[]) => {
     const behind = group.filter(isVersionMismatch).length;
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">{author}</span>
-        <span className="text-xs text-zinc-500">
-          {group.length} {group.length === 1 ? "theme" : "themes"}
-        </span>
-        {behind > 0 && <span className="text-xs font-medium text-status-fail-text">{behind} behind the Theme Store</span>}
-      </div>
+      <AuthorHeader
+        author={author}
+        count={group.length}
+        note={behind > 0 && <span className="text-xs font-medium text-status-fail-text">{behind} behind the Theme Store</span>}
+      />
     );
   };
 
@@ -441,7 +403,9 @@ export default function ThemesPage() {
         </div>
       )}
 
-      {!loading && <UnderDevelopmentSection rows={devRows} onChanged={load} />}
+      {!loading && allRows.length > 0 && (
+        <NotLiveSection rows={otherRows.filter((r) => r.lifecycle === "uploaded" || r.lifecycle === "development")} onChanged={load} />
+      )}
 
       {!loading && rows.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -491,6 +455,8 @@ export default function ThemesPage() {
           <FeatureMatrixTable rows={rows} />
         </div>
       )}
+
+      {!loading && allRows.length > 0 && <RejectedSection rows={otherRows.filter((r) => r.lifecycle === "rejected")} />}
     </PageContainer>
   );
 }

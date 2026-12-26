@@ -7,6 +7,11 @@ import { MERGED_THEMES } from "@/lib/chat/resolve";
 import { ThemeVersion } from "@/models/theme-version";
 import { AuditRun } from "@/models/audit-run";
 import { EnhancementPoint } from "@/models/enhancement-point";
+import { demoStoreUrl, DEFAULT_DEMO_STORE } from "@/lib/demoStore/stores";
+import { storeNameMatchesTheme } from "@/lib/projects/reviewStatus";
+import type { ProjectStatus } from "@/lib/projects/constants";
+import { themeLifecycle, type DemoSighting } from "@/lib/themes/lifecycle";
+import { DemoStoreThemeRecord } from "@/models/demo-store-theme-record";
 import { pickLatestVersion } from "@/lib/themes/compareVersions";
 import { deriveChecksForAuditRun, loadCheckCatalog } from "@/lib/themes/deriveChecksForAuditRun";
 import { computeScoreboard } from "@/lib/themes/computeScoreboard";
@@ -37,16 +42,14 @@ async function loadThemeRows(request: Request) {
   // Only themes live on the Theme Store. A theme whose status isn't known yet (never synced) is still shown; if any is
   // unknown, decide it now from the catalog the daily read already stored.
   if (await Theme.exists({ themeStoreLive: null })) await syncThemesFromCatalog().catch(() => undefined);
-  // ?unreleased=1 also lists the themes that are not on the Theme Store (yet): themes under development, whose Theme Store
-  // readiness the owner wants to check before they are submitted.
+  // ?unreleased=1 also lists the themes that are not on the Theme Store: uploaded to Shopify, under development, or rejected.
+  // Each row says which (lib/themes/lifecycle.ts).
   const unreleased = new URL(request.url).searchParams.get("unreleased") === "1";
-  // A theme whose build project is Rejected is closed (owner 2026-12-03): it is not listed under Under development.
-  const rejectedIds = unreleased ? await Project.distinct("themeId", { type: "theme_development", status: "rejected" }) : [];
-  const found = await Theme.find(unreleased ? { _id: { $nin: rejectedIds } } : { themeStoreLive: { $ne: false } })
+  const found = await Theme.find(unreleased ? {} : { themeStoreLive: { $ne: false } })
     .sort({ name: 1 })
     .lean();
   // A theme merged into another (Aspire is Rare, owner 2026-12-03) is not listed apart.
-  const themes = unreleased ? found.filter((t) => !MERGED_THEMES[t.name.toLowerCase()] && !CLOSED_THEMES.includes(t.name.toLowerCase())) : found;
+  const themes = unreleased ? found.filter((t) => !MERGED_THEMES[t.name.toLowerCase()]) : found;
   const themeIds = themes.map((t) => t._id);
   const versions = await ThemeVersion.find({ themeId: { $in: themeIds } }).lean();
 
@@ -64,12 +67,52 @@ async function loadThemeRows(request: Request) {
   // Likewise the requirement/rule catalog every theme's checks derive from.
   const [enhancementPoints, catalog] = await Promise.all([EnhancementPoint.find().select("pointId themeCount").lean(), loadCheckCatalog()]);
 
+  // What decides each theme's section: its build project (status and portal) and where Shopify's ops demo stores have shown it.
+  // A theme whose build project is Rejected, or that the owner closed, is rejected (owner 2026-12-03, 2026-12-26).
+  const [buildProjects, sightings] = await Promise.all([
+    Project.find({ themeId: { $in: themeIds }, type: { $in: ["theme_development", null] } })
+      .sort({ updatedAt: 1 })
+      .select("themeId status portal")
+      .lean<{ themeId: unknown; status?: ProjectStatus | null; portal?: string | null }[]>(),
+    DemoStoreThemeRecord.find()
+      .sort({ startedAt: 1 })
+      .select("store themeName schemaName lastSeenAt startedAt endedAt")
+      .lean<{ store?: string; themeName: string; schemaName?: string | null; lastSeenAt?: Date | null; startedAt: Date; endedAt?: Date | null }[]>(),
+  ]);
+
+  const standing = (theme: (typeof themes)[number]) => {
+    const own = buildProjects.filter((p) => String(p.themeId) === String(theme._id));
+    const project = own.at(-1);
+    const byStore = new Map<string, DemoSighting>();
+    for (const r of sightings) {
+      if (!storeNameMatchesTheme(r.themeName, theme.name) && !storeNameMatchesTheme(r.schemaName, theme.name)) continue;
+      const domain = r.store ?? DEFAULT_DEMO_STORE;
+      byStore.set(domain, {
+        store: domain.replace(".myshopify.com", ""),
+        url: demoStoreUrl(domain),
+        current: !r.endedAt,
+        lastSeenAt: (r.lastSeenAt ?? r.endedAt ?? r.startedAt).toISOString(),
+      });
+    }
+    const demoStores = [...byStore.values()];
+    return {
+      ...themeLifecycle({
+        themeStoreLive: theme.themeStoreLive,
+        rejected: CLOSED_THEMES.includes(theme.name.toLowerCase()) || own.some((p) => p.status === "rejected"),
+        projectStatus: project?.status ?? null,
+        onDemoStore: demoStores.length > 0,
+      }),
+      portal: project?.portal ?? null,
+      demoStores,
+    };
+  };
+
   const rows = await Promise.all(
     themes.map(async (theme) => {
       const themeVersions = versionsByTheme.get(String(theme._id)) ?? [];
       const latestVersion = pickLatestVersion(themeVersions);
       if (!latestVersion) {
-        return { theme, latestVersion: null, latestAudit: null, checkTotals: null, scoreboard: null };
+        return { theme, ...standing(theme), latestVersion: null, latestAudit: null, checkTotals: null, scoreboard: null };
       }
 
       // Only what this route and the list page use — not the whole run
@@ -79,7 +122,7 @@ async function loadThemeRows(request: Request) {
         .select("_id startedAt enhancementDetections liveFeatures pageSpeed demoStorePresets")
         .lean();
       if (!latestAudit) {
-        return { theme, latestVersion, latestAudit: null, checkTotals: null, scoreboard: null };
+        return { theme, ...standing(theme), latestVersion, latestAudit: null, checkTotals: null, scoreboard: null };
       }
 
       const checks = await deriveChecksForAuditRun(latestAudit._id, Boolean(latestAudit.demoStorePresets?.length), catalog);
@@ -112,7 +155,7 @@ async function loadThemeRows(request: Request) {
         themeStoreFeatures: theme.themeStoreFeatures,
         liveFeatures: latestAudit.liveFeatures,
       });
-      return { theme, latestVersion, latestAudit, checkTotals: checks.totals, scoreboard };
+      return { theme, ...standing(theme), latestVersion, latestAudit, checkTotals: checks.totals, scoreboard };
     })
   );
 
