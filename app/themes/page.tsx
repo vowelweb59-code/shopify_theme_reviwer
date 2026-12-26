@@ -268,6 +268,7 @@ export default function ThemesPage() {
     {
       key: "results",
       header: "Pass / Fail / Warn",
+      className: "whitespace-nowrap",
       render: (r) => <ResultsCell totals={r.checkTotals} />,
     },
     {

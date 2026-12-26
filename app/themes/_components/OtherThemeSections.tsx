@@ -34,7 +34,6 @@ const empty = <span className="text-zinc-400">—</span>;
 const themeColumn: TableColumn<OtherThemeRow> = {
   key: "theme",
   header: "Theme",
-  className: "w-[18%]",
   render: (r) => (
     <Link href={`/themes/${r.theme._id}`} className="font-semibold text-zinc-950 hover:text-primary hover:underline dark:text-zinc-50">
       {r.theme.name}
@@ -76,7 +75,7 @@ function StatusCell({ row, onChanged }: { row: OtherThemeRow; onChanged: () => v
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      if (!res.ok) setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn't save the status.");
+      if (!res.ok) setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Couldn't save the status (error ${res.status}).`);
       else onChanged();
     } catch {
       setError("Lost connection to the server. Try again.");
@@ -126,12 +125,12 @@ const demoStoreColumn: TableColumn<OtherThemeRow> = {
     r.demoStores.length === 0 ? (
       empty
     ) : (
-      <span className="flex flex-col gap-0.5 text-xs">
+      <span className="flex flex-col gap-1 text-xs">
         {r.demoStores.map((d) => (
-          <span key={d.store} className="whitespace-nowrap">
+          <span key={d.store} className="flex flex-col whitespace-nowrap">
             <a href={d.url} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
-              {d.store.replace("theme-store-", "")} ↗
-            </a>{" "}
+              {d.store.replace("theme-store-", "")} {"↗\uFE0E"}
+            </a>
             <span className="text-zinc-500">{d.current ? "live there now" : d.lastSeenAt ? `last seen ${formatDate(d.lastSeenAt)}` : ""}</span>
           </span>
         ))}
@@ -152,7 +151,7 @@ const resultColumns: TableColumn<OtherThemeRow>[] = [
     sortValue: (r) => (r.latestAudit ? new Date(r.latestAudit.startedAt).getTime() : -1),
   },
   { key: "health", header: "Health", render: (r) => <HealthCell totals={r.checkTotals} />, sortValue: (r) => healthPercent(r.checkTotals) ?? -1 },
-  { key: "results", header: "Pass / Fail / Warn", render: (r) => <ResultsCell totals={r.checkTotals} /> },
+  { key: "results", header: "Pass / Fail / Warn", className: "whitespace-nowrap", render: (r) => <ResultsCell totals={r.checkTotals} /> },
 ];
 
 const openLink = (r: OtherThemeRow) => (

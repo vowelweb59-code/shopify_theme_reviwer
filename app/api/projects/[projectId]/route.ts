@@ -121,7 +121,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
   }
 
   project.set(update);
-  await project.save();
+  try {
+    // Only what this request changes is validated: an old value elsewhere on the record must not block a status change.
+    await project.save({ validateModifiedOnly: true });
+  } catch (err) {
+    console.error("[projects] save failed:", projectId, err);
+    return NextResponse.json({ error: `Couldn't save: ${err instanceof Error ? err.message : "unknown error"}` }, { status: 500 });
+  }
   // The Themes page shows each theme's status from its project.
   forgetMemo("themes:");
   return NextResponse.json({ project });

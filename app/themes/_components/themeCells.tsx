@@ -31,7 +31,7 @@ export function HealthCell({ totals }: { totals: CheckTotals | null }) {
 export function ResultsCell({ totals }: { totals: CheckTotals | null }) {
   if (!totals) return <span className="text-zinc-400">—</span>;
   return (
-    <span className="inline-grid grid-cols-3 gap-1.5 text-center text-xs font-medium tabular-nums">
+    <span className="inline-flex gap-1.5 whitespace-nowrap text-center text-xs font-medium tabular-nums">
       <span className="min-w-8 rounded-md bg-status-pass-bg px-1.5 py-0.5 text-status-pass-text" title="Passed">
         {totals.passed}
       </span>
