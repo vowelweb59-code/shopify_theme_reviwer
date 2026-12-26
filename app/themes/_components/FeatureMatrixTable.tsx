@@ -1,15 +1,30 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { useState } from "react";
+import Link from "next/link";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { AVAILABLE_FEATURES, featureMismatch } from "@/lib/audit/availableFeatures";
 import { featureCells, hasFeature, type FeatureCell } from "@/lib/themes/featureSuggestions";
+import type { ScoreCard } from "@/lib/themes/computeScoreboard";
+import { healthTone } from "./themeCells";
 
 type EnhancementDetection = { pointId: string; detected: boolean };
 
 export type FeatureMatrixRow = {
   theme: { _id: string; name: string; themeStoreFeatures?: string[] };
   latestAudit: { enhancementDetections?: EnhancementDetection[]; liveFeatures?: string[] } | null;
+  scoreboard: ScoreCard[] | null;
 };
+
+// The headline scores compared across themes, ahead of the single features. `id` is the scoreboard card's.
+const SCORES = [
+  { id: "features", label: "Features covered" },
+  { id: "opportunities", label: "Future updates" },
+  { id: "desktop-performance", label: "Desktop speed" },
+  { id: "mobile-performance", label: "Mobile speed" },
+] as const;
+
+const cardOf = (row: FeatureMatrixRow, id: string) => row.scoreboard?.find((c) => c.id === id);
 
 // One soft tint per feature category, cycling; kept as /10 washes so both light and dark themes stay readable.
 const GROUP_TINTS = [
@@ -31,13 +46,32 @@ const GROUPS = (() => {
 const LABEL_ROW_HEIGHT = "h-52";
 
 /**
- * The full AVAILABLE_FEATURES catalog as columns, one row per theme: a check wherever that theme's latest audit detected the
+ * Themes compared in one table: the headline scores first (sortable, as is the name), then
+ * the full AVAILABLE_FEATURES catalog as columns, one row per theme: a check wherever that theme's latest audit detected the
  * feature, directly (a mapped detector ran) or via its Theme Store listing (see featureStatus's precedence rules). Columns sit
  * under their category; the theme name (with how many features it covers) stays pinned on the left and the headers stay pinned
  * on top while scrolling. The last row counts how many themes have each feature.
  */
 export function FeatureMatrixTable({ rows }: { rows: FeatureMatrixRow[] }) {
-  const cells: Map<string, FeatureCell>[] = rows.map((r) =>
+  // null = the order the page gives (most in need of an update first).
+  const [sort, setSort] = useState<{ key: string; desc: boolean } | null>(null);
+  // A new column starts with the best score (or A) first; a second click reverses it.
+  const toggleSort = (key: string) => setSort((s) => (s?.key === key ? { key, desc: !s.desc } : { key, desc: key !== "theme" }));
+  const ordered = !sort
+    ? rows
+    : [...rows].sort((a, b) => {
+        const cmp = sort.key === "theme" ? a.theme.name.localeCompare(b.theme.name) : (cardOf(a, sort.key)?.score ?? -1) - (cardOf(b, sort.key)?.score ?? -1);
+        return sort.desc ? -cmp : cmp;
+      });
+  const sortButton = (key: string, label: string) => (
+    <button type="button" onClick={() => toggleSort(key)} className="inline-flex items-end gap-1 text-left uppercase hover:underline">
+      {label}
+      {sort?.key === key && (sort.desc ? <ChevronDown className="h-3 w-3" aria-hidden /> : <ChevronUp className="h-3 w-3" aria-hidden />)}
+    </button>
+  );
+  const ariaSort = (key: string) => (sort?.key !== key ? "none" : sort.desc ? "descending" : "ascending");
+
+  const cells: Map<string, FeatureCell>[] = ordered.map((r) =>
     featureCells({
       name: r.theme.name,
       themeStoreFeatures: r.theme.themeStoreFeatures,
@@ -49,22 +83,37 @@ export function FeatureMatrixTable({ rows }: { rows: FeatureMatrixRow[] }) {
 
   return (
     <div className="max-h-[75vh] overflow-auto rounded-xl border border-border-subtle bg-surface shadow-sm">
-      <table className="w-full border-separate border-spacing-0 text-left text-xs">
+      {/* data-own-colours: keeps the app-wide table header colour off the category bands. */}
+      <table data-own-colours className="w-full border-separate border-spacing-0 text-left text-xs">
         <thead>
           <tr>
             <th
               rowSpan={2}
+              aria-sort={ariaSort("theme")}
               className="sticky left-0 top-0 z-40 min-w-[150px] border-b border-r border-border-subtle bg-surface-muted px-4 py-3 align-bottom text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
             >
-              Theme
+              {sortButton("theme", "Theme")}
             </th>
+            {SCORES.map((s, i) => (
+              <th
+                key={s.id}
+                rowSpan={2}
+                aria-sort={ariaSort(s.id)}
+                className={`sticky top-0 z-30 min-w-[84px] border-b border-border-subtle bg-surface-muted px-3 py-3 align-bottom text-[11px] font-semibold uppercase leading-tight tracking-wide text-zinc-500 ${i === SCORES.length - 1 ? "border-r" : ""}`}
+              >
+                {sortButton(s.id, s.label)}
+              </th>
+            ))}
             {GROUPS.map((g) => (
               <th
                 key={g.category}
                 colSpan={g.features.length}
-                className={`sticky top-0 z-30 h-8 border-b border-l border-border-subtle px-2 text-center text-[11px] font-semibold uppercase tracking-wide ${g.tint}`}
+                className="sticky top-0 z-30 h-8 border-b border-l border-border-subtle bg-surface p-0 text-center text-[11px] font-semibold uppercase tracking-wide"
               >
-                <span className="sticky left-40 inline-block max-w-full truncate align-middle">{g.category}</span>
+                {/* The tint sits on a block inside an opaque cell, so rows don't show through while scrolling. */}
+                <div className={`flex h-8 items-center justify-center px-2 ${g.tint}`}>
+                  <span className="sticky left-40 inline-block max-w-full truncate">{g.category}</span>
+                </div>
               </th>
             ))}
           </tr>
@@ -85,26 +134,47 @@ export function FeatureMatrixTable({ rows }: { rows: FeatureMatrixRow[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, rowIndex) => {
+          {ordered.map((r, rowIndex) => {
             const covered = AVAILABLE_FEATURES.filter((f) => cells[rowIndex].get(f.id)?.status === "detected").length;
             const verifiedLive = AVAILABLE_FEATURES.filter((f) => cells[rowIndex].get(f.id)?.sources.live === true).length;
             const liveRead = r.latestAudit?.liveFeatures !== undefined;
             return (
               <tr key={r.theme._id} className="group even:bg-surface-muted/50">
                 <td className="sticky left-0 z-10 border-b border-r border-border-subtle bg-surface px-4 py-2.5 group-even:bg-surface-muted group-hover:bg-primary-tint">
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">{r.theme.name}</div>
-                  <div className="mt-1 flex items-center gap-2">
-                    <div className="h-1.5 w-16 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
-                      <div className="h-full rounded-full bg-status-pass-icon" style={{ width: `${Math.round((covered / total) * 100)}%` }} />
-                    </div>
-                    <span className="tabular-nums text-[11px] text-zinc-500">
-                      {covered}/{total}
-                    </span>
-                  </div>
+                  <Link href={`/themes/${r.theme._id}`} className="font-semibold text-zinc-900 hover:text-primary hover:underline dark:text-zinc-100">
+                    {r.theme.name}
+                  </Link>
                   <div className="mt-0.5 text-[11px] text-zinc-500" title="Features whose markup was seen on the theme's live demo stores">
                     {liveRead ? `${verifiedLive} seen on live store` : "live store not read"}
                   </div>
                 </td>
+                {SCORES.map((s, i) => {
+                  const card = cardOf(r, s.id);
+                  const score = card?.score ?? null;
+                  return (
+                    <td
+                      key={s.id}
+                      title={card?.detail}
+                      className={`border-b border-border-subtle px-3 py-2.5 align-middle group-hover:bg-primary-tint/60 ${i === SCORES.length - 1 ? "border-r" : ""}`}
+                    >
+                      {score === null ? (
+                        <span className="text-zinc-400">—</span>
+                      ) : (
+                        <span className={`text-sm font-semibold tabular-nums ${healthTone(score)}`}>{score}%</span>
+                      )}
+                      {s.id === "features" && (
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <div className="h-1.5 w-12 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
+                            <div className="h-full rounded-full bg-status-pass-icon" style={{ width: `${Math.round((covered / total) * 100)}%` }} />
+                          </div>
+                          <span className="tabular-nums text-[11px] text-zinc-500">
+                            {covered}/{total}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+                  );
+                })}
                 {GROUPS.flatMap((g) =>
                   g.features.map((f, i) => {
                     const cell = cells[rowIndex].get(f.id);
@@ -163,6 +233,7 @@ export function FeatureMatrixTable({ rows }: { rows: FeatureMatrixRow[] }) {
             <td className="sticky left-0 z-10 border-r border-border-subtle bg-surface-muted px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
               Themes with it
             </td>
+            <td colSpan={SCORES.length} className="border-r border-border-subtle bg-surface-muted" />
             {GROUPS.flatMap((g) =>
               g.features.map((f, i) => {
                 const n = cells.filter((c) => hasFeature(c.get(f.id))).length;

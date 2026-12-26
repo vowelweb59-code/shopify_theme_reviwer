@@ -11,7 +11,7 @@ import { AddThemeModal } from "./_components/AddThemeModal";
 import { FeatureMatrixTable } from "./_components/FeatureMatrixTable";
 import { FeatureSuggestions } from "./_components/FeatureSuggestions";
 import { NotLiveSection, RejectedSection, type OtherThemeRow } from "./_components/OtherThemeSections";
-import { AuthorHeader, HealthCell, ResultsCell, healthPercent, healthTone, type CheckTotals } from "./_components/themeCells";
+import { AuthorHeader, HealthCell, ResultsCell, healthPercent, type CheckTotals } from "./_components/themeCells";
 import type { Lifecycle } from "@/lib/themes/lifecycle";
 import type { ScoreCard } from "@/lib/themes/computeScoreboard";
 import { AUTHOR_ORDER, authorForTheme } from "@/lib/themes/authors";
@@ -45,11 +45,6 @@ type GitAuditState = {
 
 function scoreCard(scoreboard: ScoreCard[] | null, id: string): ScoreCard | undefined {
   return scoreboard?.find((c) => c.id === id);
-}
-
-function scoreCell(card: ScoreCard | undefined) {
-  if (!card || card.score === null) return <span className="text-zinc-400">—</span>;
-  return <span className={`font-semibold ${healthTone(card.score)}`}>{card.score}%</span>;
 }
 
 const STALE_THRESHOLD_DAYS = 90;
@@ -298,49 +293,6 @@ export default function ThemesPage() {
     );
   };
 
-  // Deliberately narrower than the 8-card scoreboard: only Features,
-  // Future Updates (Opportunities), and both Performance scores — no
-  // Accessibility/SEO/Internal Standards, and explicitly no Store
-  // Requirement, per what this comparison is meant to answer ("which
-  // themes cover what features/future-update opportunities, and how do
-  // they perform"), not a full compliance comparison.
-  const comparisonColumns: TableColumn<PrioritizedThemeRow>[] = [
-    {
-      key: "theme",
-      header: "Theme",
-      render: (r) => (
-        <Link href={`/themes/${r.theme._id}`} className="font-medium text-zinc-950 hover:text-primary hover:underline dark:text-zinc-50">
-          {r.theme.name}
-        </Link>
-      ),
-      sortValue: (r) => r.theme.name,
-    },
-    {
-      key: "features",
-      header: "Features Covered",
-      render: (r) => scoreCell(scoreCard(r.scoreboard, "features")),
-      sortValue: (r) => scoreCard(r.scoreboard, "features")?.score ?? -1,
-    },
-    {
-      key: "opportunities",
-      header: "Future Updates Covered",
-      render: (r) => scoreCell(scoreCard(r.scoreboard, "opportunities")),
-      sortValue: (r) => scoreCard(r.scoreboard, "opportunities")?.score ?? -1,
-    },
-    {
-      key: "desktop-performance",
-      header: "Desktop Performance",
-      render: (r) => scoreCell(scoreCard(r.scoreboard, "desktop-performance")),
-      sortValue: (r) => scoreCard(r.scoreboard, "desktop-performance")?.score ?? -1,
-    },
-    {
-      key: "mobile-performance",
-      header: "Mobile Performance",
-      render: (r) => scoreCell(scoreCard(r.scoreboard, "mobile-performance")),
-      sortValue: (r) => scoreCard(r.scoreboard, "mobile-performance")?.score ?? -1,
-    },
-  ];
-
   return (
     <PageContainer>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -412,30 +364,9 @@ export default function ThemesPage() {
         <div className="flex flex-col gap-2">
           <div>
             <h2 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">Compare Themes</h2>
-            <p className="mt-1 text-sm text-zinc-500">Features, future-update opportunities, and performance across every theme&apos;s latest audit.</p>
-          </div>
-          <ResponsiveTable columns={comparisonColumns} rows={rows} rowKey={(r) => r.theme._id} theadClassName="bg-primary-tint text-primary-tint-text" />
-        </div>
-      )}
-
-      {!loading && rows.length > 0 && (
-        <FeatureSuggestions
-          themes={rows.map((r) => ({
-            name: r.theme.name,
-            themeStoreFeatures: r.theme.themeStoreFeatures,
-            detections: r.latestAudit?.enhancementDetections,
-            liveFeatures: r.latestAudit?.liveFeatures,
-          }))}
-        />
-      )}
-
-      {!loading && rows.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div>
-            <h2 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">Feature Availability</h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Every feature in the catalog, per theme: from the theme&apos;s code, its live demo stores (read on each audit) and its Shopify Theme Store
-              listing. Hover a check to see which sources found it.
+              Each theme&apos;s latest audit: coverage and speed scores first (click a heading to sort), then every feature in the catalog, read from the
+              theme&apos;s code, its live demo stores and its Theme Store listing. Hover a score or a check for the detail.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-700 ring-1 ring-emerald-500/30 dark:text-emerald-300">
@@ -455,6 +386,17 @@ export default function ThemesPage() {
           </div>
           <FeatureMatrixTable rows={rows} />
         </div>
+      )}
+
+      {!loading && rows.length > 0 && (
+        <FeatureSuggestions
+          themes={rows.map((r) => ({
+            name: r.theme.name,
+            themeStoreFeatures: r.theme.themeStoreFeatures,
+            detections: r.latestAudit?.enhancementDetections,
+            liveFeatures: r.latestAudit?.liveFeatures,
+          }))}
+        />
       )}
 
       {!loading && allRows.length > 0 && <RejectedSection rows={otherRows.filter((r) => r.lifecycle === "rejected")} onChanged={load} />}

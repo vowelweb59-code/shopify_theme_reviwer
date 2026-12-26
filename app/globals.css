@@ -206,9 +206,9 @@ main h2 {
   padding-left: 0.75rem;
   background: linear-gradient(var(--primary), var(--primary)) left center / 4px 1em no-repeat;
 }
-main thead,
-main thead tr,
-main thead th {
+main table:not([data-own-colours]) thead,
+main table:not([data-own-colours]) thead tr,
+main table:not([data-own-colours]) thead th {
   background-color: var(--primary-tint);
   color: var(--primary-tint-text);
 }

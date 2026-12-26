@@ -34,6 +34,7 @@ const empty = <span className="text-zinc-400">—</span>;
 const themeColumn: TableColumn<OtherThemeRow> = {
   key: "theme",
   header: "Theme",
+  className: "w-[14%]",
   render: (r) => (
     <Link href={`/themes/${r.theme._id}`} className="font-semibold text-zinc-950 hover:text-primary hover:underline dark:text-zinc-50">
       {r.theme.name}
@@ -89,7 +90,7 @@ function StatusCell({ row, onChanged }: { row: OtherThemeRow; onChanged: () => v
     <span className="flex flex-col gap-1">
       <select
         aria-label={`Status of ${row.theme.name}`}
-        className={`w-fit cursor-pointer rounded-full border-0 py-0.5 pl-2 pr-1 text-xs font-medium disabled:opacity-60 ${tone}`}
+        className="w-44 cursor-pointer rounded-md border border-border-strong px-2 py-1 text-xs font-medium disabled:opacity-60"
         value={current}
         disabled={saving}
         onChange={(e) => void save(e.target.value)}
@@ -113,6 +114,7 @@ function StatusCell({ row, onChanged }: { row: OtherThemeRow; onChanged: () => v
 const statusColumn = (onChanged: () => void): TableColumn<OtherThemeRow> => ({
   key: "status",
   header: "Status",
+  className: "w-52",
   // The tone and the choice follow the row, so a saved row gets a fresh cell.
   render: (r) => <StatusCell key={`${r.theme._id}:${r.statusLabel}`} row={r} onChanged={onChanged} />,
   sortValue: (r) => r.statusLabel,
