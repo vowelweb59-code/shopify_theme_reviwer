@@ -8,7 +8,7 @@ import { Tabs } from "@/app/_components/ui/Tabs";
 type View = "features" | "themes";
 
 /**
- * "What to build next", above the Feature Availability table: the features the live themes still lack, either ranked across the
+ * "What to build next": the features the live themes still lack, either ranked across the
  * whole portfolio (the gaps most themes share) or per theme (what it lacks that its sibling themes already ship). A feature
  * counts as present when the theme's code, its live demo store or its Theme Store listing shows it.
  */
@@ -28,8 +28,7 @@ export function FeatureSuggestions({ themes }: { themes: ThemeFeatureInput[] }) 
           <div>
             <h3 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">Suggested feature updates</h3>
             <p className="mt-0.5 max-w-2xl text-sm text-zinc-500">
-              Features the themes still lack, from the catalog below. Feature updates keep a theme competitive on the Theme Store, so these are the next ones to
-              build.
+              Features the themes still lack. Feature updates keep a theme competitive on the Theme Store, so these are the next ones to build.
             </p>
           </div>
         </div>
