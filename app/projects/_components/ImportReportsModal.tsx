@@ -216,8 +216,8 @@ export function ImportReportsModal({
       </div>
       <div className="mb-4 flex flex-col gap-2 rounded-md border border-border-subtle p-3 text-sm">
         <p className="text-xs text-zinc-500">
-          Reports marked &ldquo;Needs a look&rdquo; (unknown theme, no Theme Update project, poster not matched) can be re-checked after you fix the cause,
-          without reading Chat again.
+          Reports marked &ldquo;Needs a look&rdquo; (unknown theme, no Theme Update project, poster not matched) are checked again every 5 minutes, so they
+          count soon after you fix the cause. Press to check them now and see what is left.
         </p>
         <div>
           <Button type="button" size="sm" variant="secondary" onClick={handleRecheck} loading={rechecking}>

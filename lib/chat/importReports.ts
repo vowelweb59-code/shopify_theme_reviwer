@@ -399,19 +399,36 @@ export async function importReports(inputs: ImportInput[]): Promise<ImportSummar
   await syncStatusesQuietly();
   if (entries.length > 0) await TimeEntry.insertMany(entries, { ordered: false });
   await addReportedThemes();
+  await recheckFlaggedQuietly();
   return summary;
 }
+
+/**
+ * Re-checks the flagged reports at the end of every import, so at every sync: a changed rule, theme, project or team member then takes effect on
+ * its own (owner 2026-12-30: Pranay Fanidhare's Summer reports stayed flagged after the rule was fixed). Never fails an import.
+ */
+async function recheckFlaggedQuietly(): Promise<void> {
+  try {
+    const { fixed } = await reprocessFlaggedReports({ flaggedOnly: true });
+    if (fixed > 0) console.log(`[chat] ${fixed} flagged report(s) count now`);
+  } catch (err) {
+    console.error("[chat] re-checking flagged reports failed:", err instanceof Error ? err.message : err);
+  }
+}
+
+const asText = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v ?? "").trim());
 
 /**
  * Re-classifies the stored reports that needed a look, with the current rules
  * (a new Theme Update project, a fixed team member, better name matching), without
  * reading the space again. Reports that now resolve become ok, and update work that
- * can now be logged gets its hours entry.
+ * can now be logged gets its hours entry. Only reports that come out different are written.
  */
-export async function reprocessFlaggedReports(options: { dryRun?: boolean } = {}): Promise<ReprocessSummary> {
+export async function reprocessFlaggedReports(options: { dryRun?: boolean; flaggedOnly?: boolean } = {}): Promise<ReprocessSummary> {
   const ctx = await loadContext();
-  // The flagged ones, plus preset reports not yet logged as hours (a preset update on a finished theme is logged on its Update project).
-  const flagged = await ChatReport.find({ locked: { $ne: true }, $or: [{ status: "needs_review" }, { kind: "preset", projectId: null }] }).lean();
+  // The flagged ones and, unless `flaggedOnly`, preset reports not yet logged as hours (a preset update on a finished theme is logged on its Update project).
+  const notLogged = options.flaggedOnly ? [] : [{ kind: "preset", projectId: null }];
+  const flagged = await ChatReport.find({ locked: { $ne: true }, $or: [{ status: "needs_review" }, ...notLogged] }).lean();
 
   const operations: Record<string, unknown>[] = [];
   const entries: Record<string, unknown>[] = [];
@@ -435,7 +452,10 @@ export async function reprocessFlaggedReports(options: { dryRun?: boolean } = {}
     }
     const fields = { ...built.doc };
     delete fields.key;
-    operations.push({ updateOne: { filter: { _id: report._id }, update: { $set: fields } } });
+    delete fields.postedAt; // the text doesn't say when it was posted: the stored time stays
+    const stored = report as Record<string, unknown>;
+    if (Object.keys(fields).some((k) => asText(fields[k]) !== asText(stored[k])))
+      operations.push({ updateOne: { filter: { _id: report._id }, update: { $set: fields } } });
     if (built.entry) entries.push(built.entry);
     if (built.addToTeam) teamAdds.push(built.addToTeam);
     if (built.reasons.length === 0 && report.status === "needs_review" && summary.wouldFix) {
