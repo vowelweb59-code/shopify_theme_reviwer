@@ -432,11 +432,10 @@ export type RequirementInfo = {
   sourceUrl?: string | null;
 };
 
-function RequirementTraceability({ info }: { info: RequirementInfo }) {
-  const [open, setOpen] = useState(false);
+function RequirementTraceability({ info, open, onToggle }: { info: RequirementInfo; open: boolean; onToggle: () => void }) {
   return (
     <div className="mt-1">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="text-zinc-500 underline hover:text-zinc-950 dark:hover:text-zinc-50">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="text-zinc-500 underline hover:text-zinc-950 dark:hover:text-zinc-50">
         {open ? "Hide requirement" : "Why?"}
       </button>
       {open && (
@@ -470,6 +469,8 @@ export function FindingsTable({
   const [sortKey, setSortKey] = useState<SortKey>("severity");
   const [ignoringId, setIgnoringId] = useState<string | null>(null);
   const [ignoreReasonDraft, setIgnoreReasonDraft] = useState("");
+  // The row whose "Why?" is open: one at a time.
+  const [openWhy, setOpenWhy] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -586,12 +587,10 @@ export function FindingsTable({
             </thead>
             <tbody>
               {sorted.map((f, i) => {
+                const rowId = f._id ?? `${f.ruleId}-${f.filePath}-${f.lineNumber ?? ""}-${i}`;
                 const status = f.status ?? "open";
                 return (
-                  <tr
-                    key={f._id ?? `${f.ruleId}-${f.filePath}-${f.lineNumber ?? ""}-${i}`}
-                    className="border-b border-black/[.06] align-top last:border-0 dark:border-white/[.08]"
-                  >
+                  <tr key={rowId} className="border-b border-black/[.06] align-top last:border-0 dark:border-white/[.08]">
                     <td className="px-4 py-3">
                       <SeverityBadge severity={f.severity} />
                     </td>
@@ -660,7 +659,13 @@ export function FindingsTable({
                         <span className="text-zinc-500">{f.ruleId}</span>
                       )}
                       {f.requirementId && <div className="mt-0.5 text-zinc-400">{f.requirementId}</div>}
-                      {f.requirementId && requirementsById?.[f.requirementId] && <RequirementTraceability info={requirementsById[f.requirementId]} />}
+                      {f.requirementId && requirementsById?.[f.requirementId] && (
+                        <RequirementTraceability
+                          info={requirementsById[f.requirementId]}
+                          open={openWhy === rowId}
+                          onToggle={() => setOpenWhy(openWhy === rowId ? null : rowId)}
+                        />
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       {onStatusChange && f._id ? (

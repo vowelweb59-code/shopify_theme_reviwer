@@ -9,7 +9,7 @@ import { AUTHOR_ORDER, authorForTheme } from "@/lib/themes/authors";
 import { STAGE_LABELS, type DemoSighting, type Lifecycle, type Stage } from "@/lib/themes/lifecycle";
 import type { ProjectStatus } from "@/lib/projects/constants";
 import { ReadinessCheck, type CheckableTheme } from "./ReadinessCheck";
-import { AuthorHeader, HealthCell, ResultsCell, healthPercent, type CheckTotals } from "./themeCells";
+import { AuthorHeader, GRID, HealthCell, ResultsCell, healthPercent, type CheckTotals } from "./themeCells";
 
 export type OtherThemeRow = CheckableTheme & {
   lifecycle: Lifecycle;
@@ -34,7 +34,7 @@ const empty = <span className="text-zinc-400">—</span>;
 const themeColumn: TableColumn<OtherThemeRow> = {
   key: "theme",
   header: "Theme",
-  className: "w-[14%]",
+  width: GRID.theme,
   render: (r) => (
     <Link href={`/themes/${r.theme._id}`} className="font-semibold text-zinc-950 hover:text-primary hover:underline dark:text-zinc-50">
       {r.theme.name}
@@ -90,7 +90,7 @@ function StatusCell({ row, onChanged }: { row: OtherThemeRow; onChanged: () => v
     <span className="flex flex-col gap-1">
       <select
         aria-label={`Status of ${row.theme.name}`}
-        className="w-44 cursor-pointer rounded-md border border-border-strong px-2 py-1 text-xs font-medium disabled:opacity-60"
+        className="w-40 cursor-pointer rounded-md border border-border-strong px-2 py-1 text-xs font-medium disabled:opacity-60"
         value={current}
         disabled={saving}
         onChange={(e) => void save(e.target.value)}
@@ -114,7 +114,7 @@ function StatusCell({ row, onChanged }: { row: OtherThemeRow; onChanged: () => v
 const statusColumn = (onChanged: () => void): TableColumn<OtherThemeRow> => ({
   key: "status",
   header: "Status",
-  className: "w-52",
+  width: GRID.status,
   // The tone and the choice follow the row, so a saved row gets a fresh cell.
   render: (r) => <StatusCell key={`${r.theme._id}:${r.statusLabel}`} row={r} onChanged={onChanged} />,
   sortValue: (r) => r.statusLabel,
@@ -123,6 +123,7 @@ const statusColumn = (onChanged: () => void): TableColumn<OtherThemeRow> => ({
 const demoStoreColumn: TableColumn<OtherThemeRow> = {
   key: "demoStore",
   header: "Demo store",
+  width: GRID.demoStore,
   render: (r) =>
     r.demoStores.length === 0 ? (
       empty
@@ -144,16 +145,24 @@ const resultColumns: TableColumn<OtherThemeRow>[] = [
   {
     key: "version",
     header: "Version",
+    width: GRID.version,
     render: (r) => (r.latestVersion ? <span className="font-mono text-xs tabular-nums">{r.latestVersion.version}</span> : empty),
   },
   {
     key: "lastCheck",
     header: "Last check",
+    width: GRID.lastCheck,
     render: (r) => (r.latestAudit ? <span className="whitespace-nowrap text-zinc-600 dark:text-zinc-400">{formatDate(r.latestAudit.startedAt)}</span> : empty),
     sortValue: (r) => (r.latestAudit ? new Date(r.latestAudit.startedAt).getTime() : -1),
   },
-  { key: "health", header: "Health", render: (r) => <HealthCell totals={r.checkTotals} />, sortValue: (r) => healthPercent(r.checkTotals) ?? -1 },
-  { key: "results", header: "Pass / Fail / Warn", className: "whitespace-nowrap", render: (r) => <ResultsCell totals={r.checkTotals} /> },
+  {
+    key: "health",
+    header: "Health",
+    width: GRID.health,
+    render: (r) => <HealthCell totals={r.checkTotals} />,
+    sortValue: (r) => healthPercent(r.checkTotals) ?? -1,
+  },
+  { key: "results", header: "Pass / Fail / Warn", width: GRID.results, className: "whitespace-nowrap", render: (r) => <ResultsCell totals={r.checkTotals} /> },
 ];
 
 const openLink = (r: OtherThemeRow) => (
@@ -202,14 +211,16 @@ export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onC
   const columns: TableColumn<OtherThemeRow>[] = [
     themeColumn,
     statusColumn(onChanged),
-    ...(shownRows.some((r) => r.demoStores.length > 0) ? [demoStoreColumn] : []),
+    // For every filter or for none, so the columns stay in place when the filter changes.
+    ...(rows.some((r) => r.demoStores.length > 0) ? [demoStoreColumn] : []),
     ...resultColumns,
     {
       key: "actions",
       header: "",
+      width: GRID.actions,
       className: "text-right",
       render: (r) => (
-        <span className="inline-flex items-center gap-3 whitespace-nowrap">
+        <span className="inline-flex flex-col items-end gap-1 whitespace-nowrap">
           {view !== "rejected" && (
             <button
               type="button"

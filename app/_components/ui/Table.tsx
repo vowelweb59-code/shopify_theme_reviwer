@@ -8,6 +8,9 @@ export type TableColumn<T> = {
   header: string;
   render: (row: T) => ReactNode;
   className?: string;
+  // Width in rem, on every column or on none. The columns then keep their places whatever rows are showing; without it the browser
+  // sizes them from the visible rows, so they move when a group opens. The first column is at least this wide and takes what is left.
+  width?: number;
   // Present only on sortable columns — the raw comparable value for this
   // row (not the rendered node), so text-with-formatting columns can still
   // sort correctly (e.g. sort by a raw Date while rendering a formatted string).
@@ -54,15 +57,14 @@ export function ResponsiveTable<T>({
   // Tighter cell padding and smaller text for dense tables that should fit one screen.
   compact?: boolean;
   // Opt-in: rows are shown under one heading per group, in `order` (every key of a row must be listed there). The groups are
-  // an accordion: each heading opens and closes its rows, the first starts open. Sorting applies within each group. Not
-  // meant to be combined with pageSize.
+  // an accordion: all start closed and opening one closes the other (owner 2026-12-30). Sorting applies within each group.
+  // Not meant to be combined with pageSize.
   groupBy?: { key: (row: T) => string; order: readonly string[]; header: (key: string, rows: T[]) => ReactNode };
 }) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(0);
-  // Groups the user has opened or closed; one not listed here is open only if it is the first.
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   const sorted = useMemo(() => {
     const col = columns.find((c) => c.key === sortKey);
@@ -87,16 +89,21 @@ export function ResponsiveTable<T>({
     ? groupBy.order.map((key) => ({ key, rows: paged.filter((row) => groupBy.key(row) === key) })).filter((g) => g.rows.length > 0)
     : [{ key: null, rows: paged }];
 
-  const isOpen = (key: string | null, index: number) => key === null || (openGroups[key] ?? index === 0);
+  const fixed = columns.every((c) => c.width !== undefined);
+  const cell = compact ? "px-2.5 py-2" : fixed ? "px-3 py-3 last:pr-4" : "px-4 py-3";
+  // In a grouped table the first column starts under the group's name, past its arrow.
+  const indent = (index: number) => (groupBy && index === 0 ? "pl-10" : "");
 
-  const groupToggle = (key: string, index: number, groupRows: T[]) => (
+  const isOpen = (key: string | null) => key === null || openGroup === key;
+
+  const groupToggle = (key: string, groupRows: T[]) => (
     <button
       type="button"
-      onClick={() => setOpenGroups((o) => ({ ...o, [key]: !isOpen(key, index) }))}
-      aria-expanded={isOpen(key, index)}
+      onClick={() => setOpenGroup(isOpen(key) ? null : key)}
+      aria-expanded={isOpen(key)}
       className="flex w-full items-center gap-2 px-4 py-3 text-left"
     >
-      <ChevronRight className={`h-4 w-4 shrink-0 text-primary transition-transform ${isOpen(key, index) ? "rotate-90" : ""}`} aria-hidden />
+      <ChevronRight className={`h-4 w-4 shrink-0 text-primary transition-transform ${isOpen(key) ? "rotate-90" : ""}`} aria-hidden />
       {groupBy?.header(key, groupRows)}
     </button>
   );
@@ -132,15 +139,25 @@ export function ResponsiveTable<T>({
   return (
     <>
       <div className="hidden overflow-x-auto rounded-lg border border-border-subtle sm:block">
-        <table className={`w-full text-left ${compact ? "text-xs" : "text-sm"}`}>
+        <table
+          className={`w-full text-left ${compact ? "text-xs" : "text-sm"} ${fixed ? "table-fixed" : ""}`}
+          style={fixed ? { minWidth: `${columns.reduce((sum, c) => sum + (c.width ?? 0), 0)}rem` } : undefined}
+        >
+          {fixed && (
+            <colgroup>
+              {columns.map((c, i) => (
+                <col key={c.key} style={i === 0 ? undefined : { width: `${c.width}rem` }} />
+              ))}
+            </colgroup>
+          )}
           <thead className={`border-b border-border-subtle text-xs uppercase ${theadClassName ?? "bg-surface-muted text-zinc-500"}`}>
             <tr>
-              {columns.map((c) => (
+              {columns.map((c, i) => (
                 <th
                   key={c.key}
                   scope="col"
                   aria-sort={c.sortValue ? (sortKey === c.key ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
-                  className={`${compact ? "px-2.5 py-2" : "px-4 py-3"} font-medium ${c.className ?? ""}`}
+                  className={`${cell} ${indent(i)} font-medium ${c.className ?? ""}`}
                 >
                   {c.sortValue ? (
                     <button
@@ -160,16 +177,16 @@ export function ResponsiveTable<T>({
             </tr>
           </thead>
           <tbody>
-            {groups.map((g, i) => (
+            {groups.map((g) => (
               <Fragment key={g.key ?? "all"}>
                 {groupBy && g.key !== null && (
                   <tr className="border-b border-border-subtle bg-surface-muted">
                     <th scope="colgroup" colSpan={columns.length} className="p-0 text-left font-normal normal-case">
-                      {groupToggle(g.key, i, g.rows)}
+                      {groupToggle(g.key, g.rows)}
                     </th>
                   </tr>
                 )}
-                {(isOpen(g.key, i) ? g.rows : []).map((row) => (
+                {(isOpen(g.key) ? g.rows : []).map((row) => (
                   <tr
                     key={rowKey(row)}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -178,8 +195,8 @@ export function ResponsiveTable<T>({
                       onRowClick ? "cursor-pointer hover:bg-black/[.02] dark:hover:bg-white/[.03]" : ""
                     } ${rowClassName?.(row) ?? ""}`}
                   >
-                    {columns.map((c) => (
-                      <td key={c.key} className={`${compact ? "px-2.5 py-2 align-top" : "px-4 py-3"} ${c.className ?? ""}`}>
+                    {columns.map((c, i) => (
+                      <td key={c.key} className={`${cell} ${indent(i)} ${compact ? "align-top" : ""} ${c.className ?? ""}`}>
                         {c.render(row)}
                       </td>
                     ))}
@@ -192,10 +209,10 @@ export function ResponsiveTable<T>({
       </div>
 
       <div className="flex flex-col gap-3 sm:hidden">
-        {groups.map((g, i) => (
+        {groups.map((g) => (
           <Fragment key={g.key ?? "all"}>
-            {groupBy && g.key !== null && <div className="rounded-lg border border-border-subtle bg-surface-muted">{groupToggle(g.key, i, g.rows)}</div>}
-            {(isOpen(g.key, i) ? g.rows : []).map((row) => (
+            {groupBy && g.key !== null && <div className="rounded-lg border border-border-subtle bg-surface-muted">{groupToggle(g.key, g.rows)}</div>}
+            {(isOpen(g.key) ? g.rows : []).map((row) => (
               <div
                 key={rowKey(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}

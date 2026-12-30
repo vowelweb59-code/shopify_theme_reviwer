@@ -90,7 +90,7 @@ export function CloseFromPosts() {
             </>
           )}
           {plan.skipped.length > 0 && (
-            <details>
+            <details name="close-from-posts">
               <summary className="cursor-pointer text-zinc-500">{plan.skipped.length} left for a person</summary>
               <ul className="mt-1 space-y-1 text-xs text-zinc-600 dark:text-zinc-400">
                 {plan.skipped.map((s) => (
@@ -102,7 +102,7 @@ export function CloseFromPosts() {
             </details>
           )}
           {plan.noPost.length > 0 && (
-            <details>
+            <details name="close-from-posts">
               <summary className="cursor-pointer text-zinc-500">{plan.noPost.length} with no ended post (stay on hold)</summary>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{plan.noPost.join(", ")}</p>
             </details>

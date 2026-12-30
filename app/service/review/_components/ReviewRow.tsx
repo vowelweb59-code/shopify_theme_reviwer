@@ -102,7 +102,7 @@ function ReviewRow({ entry: e, clients, projects }: { entry: ReviewEntry; client
       {!e.client && e.clientRaw && <p className="mt-1 text-xs text-zinc-500">Client written as: {e.clientRaw}</p>}
       {e.memo && <p className="mt-1 text-sm">Memo: {e.memo}</p>}
 
-      <details className="mt-2">
+      <details name="review-chat-message" className="mt-2">
         <summary className="cursor-pointer text-xs text-zinc-500">Original Chat message</summary>
         <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-surface-muted p-2 text-xs">{e.messageText}</pre>
       </details>

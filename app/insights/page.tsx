@@ -13,7 +13,7 @@ export default function InsightsPage() {
         <TabbedPageClient
           title="Audit Rules"
           description="Rule coverage split by how it's checked, live page-speed results, and the future-updates backlog for every theme."
-          defaultTabId="code-review"
+          defaultTabId=""
           orientation="vertical"
           tabs={[
             { id: "code-review", label: "Code Review", content: <CodeReviewContent /> },

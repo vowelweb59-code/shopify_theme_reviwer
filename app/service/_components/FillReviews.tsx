@@ -91,7 +91,7 @@ export function FillReviews() {
             </>
           )}
           {plan.skipped.length > 0 && (
-            <details>
+            <details name="fill-reviews">
               <summary className="cursor-pointer text-zinc-500">{plan.skipped.length} left for a person</summary>
               <ul className="mt-1 space-y-1 text-xs text-zinc-600 dark:text-zinc-400">
                 {plan.skipped.map((s) => (
@@ -103,13 +103,13 @@ export function FillReviews() {
             </details>
           )}
           {plan.noRating.length > 0 && (
-            <details>
+            <details name="fill-reviews">
               <summary className="cursor-pointer text-zinc-500">{plan.noRating.length} ended with no star rating in the post</summary>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{plan.noRating.join(", ")}</p>
             </details>
           )}
           {plan.noPost.length > 0 && (
-            <details>
+            <details name="fill-reviews">
               <summary className="cursor-pointer text-zinc-500">{plan.noPost.length} with no ended post</summary>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{plan.noPost.join(", ")}</p>
             </details>

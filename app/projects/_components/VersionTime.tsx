@@ -120,7 +120,8 @@ function VersionDetails({ row }: { row: Row }) {
 export function VersionTime({ projectId }: { projectId: string }) {
   const [data, setData] = useState<Result | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  // One version open at a time, none at first (owner 2026-12-30).
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,12 +130,7 @@ export function VersionTime({ projectId }: { projectId: string }) {
         const body = await res.json().catch(() => null);
         if (cancelled) return;
         if (!res.ok || !body) setFailed(true);
-        else {
-          setData(body as Result);
-          // The newest row starts open so the page opens on what was shipped last.
-          const first = (body as Result).rows[0];
-          if (first) setOpen(new Set([first.version]));
-        }
+        else setData(body as Result);
       })
       .catch(() => !cancelled && setFailed(true));
     return () => {
@@ -142,14 +138,7 @@ export function VersionTime({ projectId }: { projectId: string }) {
     };
   }, [projectId]);
 
-  function toggle(version: string) {
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(version)) next.delete(version);
-      else next.add(version);
-      return next;
-    });
-  }
+  const toggle = (version: string) => setOpen((prev) => (prev === version ? null : version));
 
   return (
     <Card>
@@ -189,7 +178,7 @@ export function VersionTime({ projectId }: { projectId: string }) {
                 {data.rows.map((r) => {
                   // Released before anything was logged in the project: no reports to count, not "no work".
                   const noLog = r.releasedOn !== null && data.firstEntryOn !== null && r.releasedOn < data.firstEntryOn;
-                  const isOpen = open.has(r.version);
+                  const isOpen = open === r.version;
                   return (
                     <Fragment key={r.version}>
                       <tr className="cursor-pointer border-t border-border-subtle align-top hover:bg-surface-muted/60" onClick={() => toggle(r.version)}>

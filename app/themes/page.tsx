@@ -10,7 +10,7 @@ import { EmptyState } from "@/app/_components/ui/EmptyState";
 import { AddThemeModal } from "./_components/AddThemeModal";
 import { FeatureSuggestions } from "./_components/FeatureSuggestions";
 import { NotLiveSection, type OtherThemeRow } from "./_components/OtherThemeSections";
-import { AuthorHeader, HealthCell, ResultsCell, healthPercent, type CheckTotals } from "./_components/themeCells";
+import { AuthorHeader, GRID, HealthCell, ResultsCell, healthPercent, type CheckTotals } from "./_components/themeCells";
 import type { Lifecycle } from "@/lib/themes/lifecycle";
 import type { ScoreCard } from "@/lib/themes/computeScoreboard";
 import { AUTHOR_ORDER, authorForTheme } from "@/lib/themes/authors";
@@ -187,6 +187,7 @@ export default function ThemesPage() {
   const auditColumn: TableColumn<PrioritizedThemeRow> = {
     key: "audit",
     header: "Git audit",
+    width: 11,
     render: (r) => {
       const s = gitAudit?.themes[r.theme._id];
       if (!s) return <span className="text-xs text-zinc-400">Waiting</span>;
@@ -208,7 +209,7 @@ export default function ThemesPage() {
     {
       key: "theme",
       header: "Theme",
-      className: "w-[22%]",
+      width: GRID.theme,
       render: (r) => (
         <Link href={`/themes/${r.theme._id}`} className="font-semibold text-zinc-950 hover:text-primary hover:underline dark:text-zinc-50">
           {r.theme.name}
@@ -220,6 +221,7 @@ export default function ThemesPage() {
     {
       key: "version",
       header: "Version",
+      width: GRID.demoStore,
       render: (r) => {
         if (!r.latestVersion) return <span className="text-zinc-400">—</span>;
         return (
@@ -240,6 +242,7 @@ export default function ThemesPage() {
     {
       key: "lastUpdate",
       header: "Last update",
+      width: GRID.version + GRID.lastCheck,
       render: (r) => {
         const releasedAt = r.theme.themeStoreVersionReleasedAt;
         if (!releasedAt) return <span className="text-zinc-400">—</span>;
@@ -256,18 +259,21 @@ export default function ThemesPage() {
     {
       key: "health",
       header: "Health",
+      width: GRID.health,
       render: (r) => <HealthCell totals={r.checkTotals} />,
       sortValue: (r) => healthPercent(r.checkTotals) ?? -1,
     },
     {
       key: "results",
       header: "Pass / Fail / Warn",
+      width: GRID.results,
       className: "whitespace-nowrap",
       render: (r) => <ResultsCell totals={r.checkTotals} />,
     },
     {
       key: "actions",
       header: "",
+      width: GRID.actions,
       className: "text-right",
       render: (r) => (
         <Link

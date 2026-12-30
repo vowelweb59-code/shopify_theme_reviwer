@@ -65,7 +65,7 @@ export function ThemeCategoriesTab() {
       header: "Theme Store themes",
       render: (r) =>
         r.storeThemes.length ? (
-          <details className="text-xs text-zinc-600 dark:text-zinc-400">
+          <details name="theme-store-themes" className="text-xs text-zinc-600 dark:text-zinc-400">
             <summary className="cursor-pointer text-primary">Show {r.storeThemes.length.toLocaleString()}</summary>
             <p className="mt-1 max-w-xl">{r.storeThemes.join(", ")}</p>
           </details>
