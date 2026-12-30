@@ -110,6 +110,22 @@ describe("resolveTheme / resolveMember", () => {
     expect(resolveTheme({ themeParts: ["Kombat", "Gaming Theme"], memo: "Updating product page" }, themes)).toMatchObject({ ok: true, kind: "update" });
   });
 
+  it("counts that person's work on a theme being built that isn't on the Theme Store as new-theme work (owner 2026-12-30: Summer)", () => {
+    const only = { updatesAndPresetsOnly: true };
+    const summer = (state: Partial<ThemeRef>): ThemeRef[] => [...themes, { id: "s", name: "Summer", presets: ["Coast"], ...state }];
+    const line = { themeParts: ["Summer", "Clothing", "Frescosolutions"], memo: "Theme Development - Worked on development of shop the look" };
+    const building = summer({ building: true, unreleased: true });
+    expect(resolveTheme(line, building, only)).toMatchObject({ ok: true, themeId: "s", kind: "theme", preset: null });
+    expect(resolveTheme({ themeParts: ["Summer", "Theme Development"], memo: "Worked on the header" }, building, only)).toMatchObject({
+      ok: true,
+      kind: "theme",
+    });
+    expect(resolveTheme({ themeParts: ["Summer", "Coast"], memo: "Fixes" }, building, only)).toMatchObject({ ok: true, kind: "preset", preset: "Coast" });
+    // Live themes, and ones with no build project, keep the setting.
+    expect(resolveTheme(line, summer({ building: true }), only)).toMatchObject({ ok: false });
+    expect(resolveTheme(line, summer({ unreleased: true }), only)).toMatchObject({ ok: false });
+  });
+
   it("finds the theme in loosely written names, and treats the word Preset as preset work", () => {
     const known: ThemeRef[] = [
       { id: "a", name: "Aspire", presets: [] },

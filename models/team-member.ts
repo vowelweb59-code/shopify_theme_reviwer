@@ -9,7 +9,7 @@ const teamMemberSchema = new Schema(
     name: { type: String, required: true, trim: true },
     email: { type: String, default: null, lowercase: true, trim: true },
     designation: { type: String, required: true, trim: true },
-    // Never works on a new theme: their time reports (lib/chat/resolve.ts) are preset work or theme updates.
+    // Their time reports on live themes are preset work or theme updates; a theme not live yet is new-theme work for anyone (lib/chat/resolve.ts).
     updatesAndPresetsOnly: { type: Boolean, default: false },
     // Monthly salary in INR, used only to cost the hours a person reports on each theme (lib/projects/cost.ts). Null = not entered:
     // that person's hours are counted but not costed.

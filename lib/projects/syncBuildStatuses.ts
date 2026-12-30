@@ -1,4 +1,4 @@
-import { detectBuildStatus } from "./buildStatus";
+import { detectBuildStatus, FOLLOWS_REPORTS } from "./buildStatus";
 import { themesPastBuild } from "./syncReviewStatuses";
 import { ChatReport } from "@/models/chat-report";
 import { Project } from "@/models/project";
@@ -7,14 +7,14 @@ import { TeamMember } from "@/models/team-member";
 export type StatusChange = { projectId: string; name: string; from: string; to: string };
 
 /**
- * Moves each Theme / Preset Design & Development project that is Planning, Under Designing or Under Development to the stage its reporters show
+ * Moves each Theme / Preset Design & Development project that is still in an early status (FOLLOWS_REPORTS) to the stage its reporters show
  * (lib/projects/buildStatus.ts). A theme project is judged by its theme's new-theme reports, a preset project by the preset reports
  * linked to it (the same scoping as lib/projects/loadTotals.ts). Returns what changed (with `dryRun`, what would).
  */
 export async function syncBuildStatuses(options: { dryRun?: boolean } = {}): Promise<StatusChange[]> {
   const projects = await Project.find({
     type: { $in: ["theme_development", "preset_development", null] },
-    status: { $in: ["planning", "under_designing", "under_development"] },
+    status: { $in: [...FOLLOWS_REPORTS] },
   })
     .select("name themeId type status")
     .lean<{ _id: unknown; name: string; themeId: unknown; type?: string | null; status: string }[]>();

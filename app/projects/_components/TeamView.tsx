@@ -204,7 +204,8 @@ function MemberModal({
           <span className="text-zinc-700 dark:text-zinc-300">
             Only works on theme updates and presets
             <span className="block text-xs text-zinc-500">
-              Never on a new theme. Their Google Chat time reports are then logged as preset work or Theme Update hours.
+              Their Google Chat time reports on live themes are logged as preset work or Theme Update hours. Work on a theme that isn&apos;t live yet still
+              counts as building it.
             </span>
           </span>
         </label>

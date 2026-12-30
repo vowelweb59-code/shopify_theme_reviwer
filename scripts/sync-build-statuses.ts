@@ -1,7 +1,8 @@
 /**
  * Sets the early-stage status of Theme / Preset Design & Development projects from who has reported on them (owner, 2026-11-14):
  * only designers reporting = Under Designing, a developer's reports appearing = Under Development. Only projects in the early
- * stages (Planning, Under Designing, Under Development) move, either way (lib/projects/buildStatus.ts). New reports do this on their own at import; this
+ * stages (Planning, Under Designing, Under Development) move, either way; Design Completed only moves on, once a developer reports
+ * (lib/projects/buildStatus.ts). New reports do this on their own at import; this
  * brings the projects you already have in line.
  *
  *   npx tsx --env-file=.env.production.local scripts/sync-build-statuses.ts           # dry run: lists the changes

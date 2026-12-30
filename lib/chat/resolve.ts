@@ -12,6 +12,8 @@ export type ThemeRef = {
   presets: string[];
   /** The theme still has a Theme Design & Development project that isn't Live, i.e. it is being built or reworked. */
   building?: boolean;
+  /** Known not to be on the Theme Store, so there is no live theme to update. */
+  unreleased?: boolean;
 };
 export type Resolved =
   { ok: true; themeId: string; themeName: string; kind: "theme" | "preset" | "update"; preset: string | null } | { ok: false; reason: string };
@@ -33,7 +35,8 @@ export function isUpdateMemo(memo: string): boolean {
  * `updatesAndPresetsOnly`: the poster never works on a new theme, so a report that
  * isn't preset work is Theme Update work. A second part that isn't a known
  * preset ("Gravity | Pearl | ...") is not guessed at: it may be a preset the
- * app doesn't list yet, so it is flagged for review.
+ * app doesn't list yet, so it is flagged for review. The setting doesn't apply to a theme being built that isn't on the Theme Store:
+ * there is nothing to update there, so their work on it is new-theme work like anyone's (owner 2026-12-30: Pranay Fanidhare on Summer).
  */
 /** Which theme a Theme Name line is about, and what is left of the line once the theme's own name is set aside. */
 export type FoundTheme = { ok: true; theme: ThemeRef; others: string[]; known: string | undefined; saysPreset: boolean } | { ok: false; reason: string };
@@ -124,6 +127,7 @@ function resolveThemeUnmerged(
   if (!found.ok) return found;
   const { theme, others, known, saysPreset } = found;
   const second = others[0];
+  const updatesOnly = options.updatesAndPresetsOnly && !(theme.building && theme.unreleased);
 
   // "Zeal | Theme Update", "Dynamic | Theme Support", "Zeal | Featured Images": the second part says what the work is (update work), it isn't a preset.
   if (second && UPDATE_PART_RE.test(second.trim()) && !known) return { ok: true, themeId: theme.id, themeName: theme.name, kind: "update", preset: null };
@@ -139,18 +143,18 @@ function resolveThemeUnmerged(
 
   // A second part that isn't a known preset: on a theme still being built it is a category ("Kombat | Gaming Theme"), so
   // new-theme work. On a Live theme it is probably a preset the app doesn't list yet, which would wrongly count as
-  // new-theme hours, so it is flagged: add the preset on the theme and re-check. People who never build themes are always flagged.
-  if (!isUpdateMemo(parsed.memo ?? "") && second && !(theme.building && !options.updatesAndPresetsOnly)) {
+  // new-theme hours, so it is flagged: add the preset on the theme and re-check. People who only do updates and presets are always flagged.
+  if (!isUpdateMemo(parsed.memo ?? "") && second && !(theme.building && !updatesOnly)) {
     return {
       ok: false,
-      reason: options.updatesAndPresetsOnly
+      reason: updatesOnly
         ? `"${second}" isn't a known preset of ${theme.name}, and this person only does preset or update work.`
         : `"${second}" isn't a known preset of ${theme.name}: is it a preset (add it on the theme) or new-theme work?`,
     };
   }
   // A memo the poster labelled "Theme Development" / "Theme Design" is new-theme work even if it also says "content update".
   const labelledAsBuild = /^\s*theme\s+(design|development)\b/i.test(parsed.memo ?? "");
-  const kind = options.updatesAndPresetsOnly || (isUpdateMemo(parsed.memo ?? "") && !labelledAsBuild) ? "update" : "theme";
+  const kind = updatesOnly || (isUpdateMemo(parsed.memo ?? "") && !labelledAsBuild) ? "update" : "theme";
   return { ok: true, themeId: theme.id, themeName: theme.name, kind, preset: null };
 }
 

@@ -26,8 +26,15 @@ describe("detectBuildStatus", () => {
     expect(detectBuildStatus("under_development", ["Product Manager"])).toBeNull();
   });
 
+  it("moves Design Completed on to Under Development when a developer reports, and never back", () => {
+    expect(detectBuildStatus("design_completed", ["UI/UX Designer", "Shopify Developer"])).toBe("under_development");
+    expect(detectBuildStatus("design_completed", ["UI/UX Designer"])).toBeNull(); // still waiting for a developer
+    expect(detectBuildStatus("design_completed", ["Product Manager"])).toBeNull();
+    expect(detectBuildStatus("design_completed", [])).toBeNull();
+  });
+
   it("never moves a project the owner has taken further", () => {
-    for (const status of ["design_completed", "theme_uploaded", "under_review", "error_given", "live", "rejected", "completed", null]) {
+    for (const status of ["theme_uploaded", "under_review", "error_given", "live", "rejected", "completed", null]) {
       expect(detectBuildStatus(status, ["UI/UX Designer", "Shopify Developer"])).toBeNull();
     }
   });
