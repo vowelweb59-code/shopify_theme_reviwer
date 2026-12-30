@@ -725,9 +725,10 @@ export default async function ServiceOverviewPage({
                       const team = dmTeamOf(p);
                       if (team.length === 0) return <span className="text-zinc-400">—</span>;
                       const hoursOf = dmHours.get(p._id);
-                      // Only the count in the row (owner 2026-12-03); a click opens who works on it, with their all-time hours there.
+                      // Only the count in the row (owner 2026-12-03); a click opens who works on it, with their all-time hours there. The shared `name`
+                      // makes the browser close the row that was open (owner 2026-12-30).
                       return (
-                        <details className="group text-xs">
+                        <details name="project-members" className="group text-xs">
                           <summary className="cursor-pointer select-none list-none whitespace-nowrap text-sm text-zinc-700 hover:text-primary dark:text-zinc-300 [&::-webkit-details-marker]:hidden">
                             {team.length} member{team.length === 1 ? "" : "s"} <span className="text-zinc-400 group-open:hidden">▾</span>
                             <span className="hidden text-zinc-400 group-open:inline">▴</span>
