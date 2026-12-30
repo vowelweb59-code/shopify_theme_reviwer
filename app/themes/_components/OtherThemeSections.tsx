@@ -7,26 +7,16 @@ import { Tabs } from "@/app/_components/ui/Tabs";
 import { formatDateOnly as formatDate } from "@/app/_components/formatDate";
 import { AUTHOR_ORDER, authorForTheme } from "@/lib/themes/authors";
 import { STAGE_LABELS, type DemoSighting, type Lifecycle, type Stage } from "@/lib/themes/lifecycle";
-import type { ProjectStatus } from "@/lib/projects/constants";
 import { ReadinessCheck, type CheckableTheme } from "./ReadinessCheck";
 import { AuthorHeader, GRID, HealthCell, ResultsCell, healthPercent, type CheckTotals } from "./themeCells";
 
 export type OtherThemeRow = CheckableTheme & {
   lifecycle: Lifecycle;
   stage: Stage | null;
-  statusLabel: string;
-  projectId: string | null;
-  projectStatus: ProjectStatus | null;
   portal: string | null;
   demoStores: DemoSighting[];
   latestAudit: { _id: string; startedAt: string } | null;
   checkTotals: CheckTotals | null;
-};
-
-const STATUS_TONE: Record<string, string> = {
-  "Under Review": "bg-status-info-bg text-status-info-text",
-  "Error Given": "bg-status-warning-bg text-status-warning-text",
-  Rejected: "bg-status-fail-bg text-status-fail-text",
 };
 
 const empty = <span className="text-zinc-400">—</span>;
@@ -42,83 +32,6 @@ const themeColumn: TableColumn<OtherThemeRow> = {
   ),
   sortValue: (r) => r.theme.name,
 };
-
-// What the owner can set by hand. Designing / development also follow the team's reports, and under review a demo store sighting.
-const SETTABLE: readonly [ProjectStatus, string][] = [
-  ["under_designing", STAGE_LABELS.designing],
-  ["under_development", STAGE_LABELS.development],
-  ["theme_uploaded", STAGE_LABELS.uploaded],
-  ["rejected", "Rejected"],
-];
-
-/** The status as a dropdown that saves to the theme's build project; plain text when there is nothing to change. */
-function StatusCell({ row, onChanged }: { row: OtherThemeRow; onChanged: () => void }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const tone = STATUS_TONE[row.statusLabel] ?? "bg-primary-tint text-primary-tint-text";
-  const pill = `whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`;
-
-  // No build project to save on, or a theme the owner closed for good (rejected without its project saying so).
-  if (!row.projectId || (row.lifecycle === "rejected" && row.projectStatus !== "rejected")) {
-    return (
-      <span className={pill} title={row.projectId ? undefined : "Add this theme's project in Product Team to set a status."}>
-        {row.statusLabel}
-      </span>
-    );
-  }
-
-  async function save(status: string) {
-    setSaving(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/projects/${row.projectId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      if (!res.ok) setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Couldn't save the status (error ${res.status}).`);
-      else onChanged();
-    } catch {
-      setError("Lost connection to the server. Try again.");
-    }
-    setSaving(false);
-  }
-
-  // What is shown may not be one of the choices (Under Review comes from the demo store): it is then listed, but can't be picked.
-  const current = SETTABLE.find(([, label]) => label === row.statusLabel)?.[0] ?? "";
-  return (
-    <span className="flex flex-col gap-1">
-      <select
-        aria-label={`Status of ${row.theme.name}`}
-        className="w-40 cursor-pointer rounded-md border border-border-strong px-2 py-1 text-xs font-medium disabled:opacity-60"
-        value={current}
-        disabled={saving}
-        onChange={(e) => void save(e.target.value)}
-      >
-        {current === "" && (
-          <option value="" disabled>
-            {row.statusLabel}
-          </option>
-        )}
-        {SETTABLE.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      {error && <span className="text-xs text-status-fail-text">{error}</span>}
-    </span>
-  );
-}
-
-const statusColumn = (onChanged: () => void): TableColumn<OtherThemeRow> => ({
-  key: "status",
-  header: "Status",
-  width: GRID.status,
-  // The tone and the choice follow the row, so a saved row gets a fresh cell.
-  render: (r) => <StatusCell key={`${r.theme._id}:${r.statusLabel}`} row={r} onChanged={onChanged} />,
-  sortValue: (r) => r.statusLabel,
-});
 
 const demoStoreColumn: TableColumn<OtherThemeRow> = {
   key: "demoStore",
@@ -210,7 +123,6 @@ export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onC
 
   const columns: TableColumn<OtherThemeRow>[] = [
     themeColumn,
-    statusColumn(onChanged),
     // For every filter or for none, so the columns stay in place when the filter changes.
     ...(rows.some((r) => r.demoStores.length > 0) ? [demoStoreColumn] : []),
     ...resultColumns,
@@ -245,8 +157,12 @@ export function NotLiveSection({ rows, onChanged }: { rows: OtherThemeRow[]; onC
       <div>
         <h2 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">Not live yet</h2>
         <p className="mt-1 text-sm text-zinc-500">
-          Designing and development follow who is reporting. Set Uploaded or Rejected yourself. A theme turns Under Review when it shows on a Shopify demo store
-          (checked hourly), and moves to the live table once it is on the Theme Store. Pick another status to bring a rejected theme back.
+          Designing and development follow who is reporting. Set Uploaded or Rejected on the theme&apos;s project in{" "}
+          <Link href="/projects" className="font-medium text-primary hover:underline">
+            Product Team
+          </Link>
+          ; another status there brings a rejected theme back. A theme turns Under Review when it shows on a Shopify demo store (checked hourly), and moves to
+          the live table once it is on the Theme Store.
         </p>
       </div>
       <Tabs

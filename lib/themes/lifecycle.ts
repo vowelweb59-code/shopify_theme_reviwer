@@ -1,6 +1,6 @@
 // Where a theme stands for the Themes page: live, uploaded (handed to Shopify, not live yet), still being built, or rejected.
 // Sightings win over the hand-set project status: the public Theme Store first, then Shopify's ops demo stores.
-import { PROJECT_STATUS_LABELS, type ProjectStatus } from "@/lib/projects/constants";
+import type { ProjectStatus } from "@/lib/projects/constants";
 
 export type Lifecycle = "live" | "uploaded" | "development" | "rejected";
 
@@ -37,13 +37,10 @@ const STAGE_OF: Partial<Record<ProjectStatus, Stage>> = {
   error_given: "review",
 };
 
-export function themeLifecycle(f: LifecycleFacts): { lifecycle: Lifecycle; stage: Stage | null; statusLabel: string } {
-  if (f.themeStoreLive !== false) return { lifecycle: "live", stage: null, statusLabel: "Live" };
-  if (f.rejected) return { lifecycle: "rejected", stage: null, statusLabel: "Rejected" };
+export function themeLifecycle(f: LifecycleFacts): { lifecycle: Lifecycle; stage: Stage | null } {
+  if (f.themeStoreLive !== false) return { lifecycle: "live", stage: null };
+  if (f.rejected) return { lifecycle: "rejected", stage: null };
   const status = f.projectStatus;
   const stage: Stage | null = f.onDemoStore ? "review" : ((status && STAGE_OF[status]) ?? null);
-  // Shopify sent errors: still under review, but worth saying.
-  const statusLabel =
-    status === "error_given" ? PROJECT_STATUS_LABELS.error_given : stage ? STAGE_LABELS[stage] : status ? PROJECT_STATUS_LABELS[status] : "Not started";
-  return { lifecycle: stage === "uploaded" || stage === "review" ? "uploaded" : "development", stage, statusLabel };
+  return { lifecycle: stage === "uploaded" || stage === "review" ? "uploaded" : "development", stage };
 }

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  * Column widths in rem. The live table and the Not live yet table below it share this one grid, so their columns line up: the live
  * table's Version sits where the other has Demo store, and its Last update spans the other's Version and Last check.
  */
-export const GRID = { theme: 8, status: 11.5, demoStore: 9.75, version: 5.25, lastCheck: 7, health: 8, results: 9.25, actions: 7.75 } as const;
+export const GRID = { theme: 8, demoStore: 9.75, version: 5.25, lastCheck: 7, health: 8, results: 9.25, actions: 7.75 } as const;
 
 export type CheckTotals = { total: number; passed: number; failed: number; warnings: number; notTested: number };
 

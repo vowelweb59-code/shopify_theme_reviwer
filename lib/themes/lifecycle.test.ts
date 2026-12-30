@@ -22,15 +22,14 @@ describe("themeLifecycle", () => {
     expect(themeLifecycle(facts({ projectStatus: "under_development", onDemoStore: true }))).toEqual({
       lifecycle: "uploaded",
       stage: "review",
-      statusLabel: "Under Review",
     });
-    expect(themeLifecycle(facts({ projectStatus: "error_given", onDemoStore: true })).statusLabel).toBe("Error Given");
+    expect(themeLifecycle(facts({ projectStatus: "error_given" })).stage).toBe("review");
   });
   it("follows the project status when not seen anywhere", () => {
-    expect(themeLifecycle(facts({ projectStatus: "theme_uploaded" }))).toMatchObject({ stage: "uploaded", statusLabel: "Uploaded" });
-    expect(themeLifecycle(facts({ projectStatus: "under_designing" }))).toMatchObject({ stage: "designing", statusLabel: "Under Designing" });
+    expect(themeLifecycle(facts({ projectStatus: "theme_uploaded" }))).toEqual({ lifecycle: "uploaded", stage: "uploaded" });
+    expect(themeLifecycle(facts({ projectStatus: "under_designing" }))).toEqual({ lifecycle: "development", stage: "designing" });
     expect(themeLifecycle(facts({ projectStatus: "design_completed" })).stage).toBe("designing");
-    expect(themeLifecycle(facts({}))).toEqual({ lifecycle: "development", stage: null, statusLabel: "Not started" });
+    expect(themeLifecycle(facts({}))).toEqual({ lifecycle: "development", stage: null });
   });
 });
 
